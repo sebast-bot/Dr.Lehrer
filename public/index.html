@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dr.Lehrer</title>
+<meta name="theme-color" content="#1f4fd1">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dr.Lehrer">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: warm, kumpelhaft, ermutigend; ein Kind soll sich sofort willkommen fühlen.
+IDEA: ein kariertes Schulheft, in das die Eule Dr.Lehrer mit Füller und Textmarker zurückschreibt.
+PICTURE: die Eule mit Brille im blauen Heftumschlag oben, darunter das Gespräch auf Karopapier.
+COLOUR and TYPE: Heftblau #1f4fd1 dominant, Papierweiß als Grund, Textmarker-Gelb #ffc531 als Akzent; Baloo 2 + Nunito.
+LAYOUT: App-Höhe: Umschlag-Kopf, Gespräch scrollt, Schnellknöpfe und Eingabe unten fest.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf6,#111a33);--grid:light-dark(#dfe6f5,#1d2a4d);--ink:light-dark(#18213a,#eef1fa);
+--soft:light-dark(#5b6683,#a9b3cf);--blue:#1f4fd1;--blue2:light-dark(#173da6,#2a5cf0);--hl:#ffc531;
+--kid:light-dark(#e9efff,#24356a);--card:light-dark(#ffffff,#16224a);--line:light-dark(#d6dcec,#2b3a66)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;
+display:flex;flex-direction:column}
+button,textarea{font:inherit;color:inherit}
+.cover{background:var(--blue);color:#fff;padding:14px max(4vw,14px) 12px;display:flex;align-items:center;gap:14px;
+box-shadow:0 3px 0 #0e2f8a}
+.cover svg{width:64px;height:64px;flex:none}
+.cover h1{font:800 30px/1.05 "Baloo 2",system-ui,sans-serif;margin:0}
+.cover p{margin:2px 0 0;font-size:14px;opacity:.9}
+.cover .who{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tag{background:rgba(255,255,255,.16);border-radius:99px;padding:3px 10px;font-size:13px;white-space:nowrap}
+.tag.y{background:var(--hl);color:#3a2a00;font-weight:700}
+main{flex:1;overflow-y:auto;padding:18px max(4vw,14px) 8px;
+background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+background-size:22px 22px;background-attachment:local}
+.log{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:88%;padding:12px 15px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.me{align-self:flex-end;background:var(--kid);border-bottom-right-radius:4px}
+.dr{align-self:flex-start;background:var(--card);border:1.5px solid var(--line);border-bottom-left-radius:4px;
+box-shadow:0 2px 0 var(--line)}
+.dr .row{display:flex;gap:8px;align-items:center;margin-top:8px}
+.say{border:0;background:none;color:var(--blue2);font-weight:700;font-size:14px;padding:6px 0;cursor:pointer;min-height:36px}
+.tip{align-self:flex-end;max-width:88%;background:var(--card);border:1.5px dashed var(--hl);border-radius:12px;
+padding:8px 12px;font-size:15px}
+.tip b{background:linear-gradient(transparent 55%,var(--hl) 55%);padding:0 2px}
+.links{align-self:flex-start;display:flex;flex-wrap:wrap;gap:8px;max-width:88%}
+.lnk{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border-radius:10px;background:var(--card);
+border:1.5px solid var(--line);color:var(--blue2);font-weight:700;font-size:15px;text-decoration:none}
+.lnk:hover{border-color:var(--blue2)}
+.wait{align-self:flex-start;color:var(--soft);font-style:italic;font-size:15px}
+.note{max-width:760px;margin:0 auto 10px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;font-size:15px}
+footer{border-top:1.5px solid var(--line);background:var(--bg);padding:8px max(4vw,14px) calc(10px + env(safe-area-inset-bottom))}
+.inner{max-width:760px;margin:0 auto}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+.chip{flex:none;border:1.5px solid var(--line);background:var(--card);border-radius:99px;padding:8px 14px;font-size:15px;
+font-weight:600;cursor:pointer;min-height:44px}
+.chip:hover{border-color:var(--blue2)}
+.bar{display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;resize:none;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px;
+font-size:17px;min-height:48px;max-height:140px}
+textarea:focus,button:focus-visible{outline:3px solid var(--hl);outline-offset:1px}
+.ib{flex:none;width:48px;height:48px;border-radius:14px;border:0;cursor:pointer;display:grid;place-items:center}
+.ib svg{width:24px;height:24px}
+.send{background:var(--blue);color:#fff}
+.send:disabled{opacity:.5;cursor:default}
+.ib{border-radius:50%}
+.mic{background:var(--blue);color:#fff}
+.ib[hidden]{display:none}
+.hint{max-width:760px;margin:0 auto 8px;font-size:14px;background:var(--card);border:1.5px solid var(--hl);border-radius:12px;padding:8px 12px}
+.mic.on{background:#e5484d;border-color:#e5484d;color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{transform:scale(1.07)}}
+@media(prefers-reduced-motion:reduce){.mic.on{animation:none}}
+.meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--soft);margin-top:6px}
+.meta button{border:0;background:none;color:var(--soft);text-decoration:underline;cursor:pointer;font-size:13px;padding:4px 0}
+.meta label{display:inline-flex;gap:6px;align-items:center;cursor:pointer;margin-right:10px}
+.meta select{font:inherit;font-size:13px;padding:2px 4px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+dialog{border:0;border-radius:16px;padding:20px;max-width:420px;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(10,20,50,.5)}
+#ov h3{font:800 16px/1.2 "Baloo 2",sans-serif;margin:12px 0 4px}#ov ul{margin:0;padding-left:20px;font-size:15px}
+dialog{max-height:85vh;overflow-y:auto}dialog summary{cursor:pointer;font-weight:700;margin-top:12px}
+dialog h2{font:800 22px/1.1 "Baloo 2",sans-serif;margin:0 0 8px}
+dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+dialog button{border:0;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:700}
+.pri{background:var(--blue);color:#fff}.sec{background:var(--kid)}
+@media(max-width:600px){.cover h1{font-size:26px}.cover svg{width:52px;height:52px}.cover p{display:none}.msg,.tip{max-width:94%}}
+</style>
+
+<style>
+.rec{display:none;align-items:center;gap:10px;flex:1;min-height:48px;padding:0 14px;border-radius:24px;background:var(--card);border:2px solid #e5484d;font-size:15px}
+.rec.on{display:flex}.rec .dot{width:10px;height:10px;border-radius:50%;background:#e5484d;animation:pulse 1s infinite}
+.rec .live{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--soft)}
+.lockhint{position:absolute;right:max(4vw,14px);bottom:calc(100% + 6px);display:none;flex-direction:column;align-items:center;gap:4px;
+background:var(--card);border:1.5px solid var(--line);border-radius:24px;padding:10px 8px;font-size:12px;color:var(--soft);width:52px}
+.lockhint.on{display:flex}.lockhint svg{width:22px;height:22px;color:var(--blue2)}
+footer{position:relative}
+.mic{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mic.locked{background:#e5484d}
+.stopb{display:none}.stopb.on{display:grid}
+.setup{max-width:520px;margin:0 auto;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:18px}
+.setup h2{font:800 24px/1.1 "Baloo 2",sans-serif;margin:0 0 6px}
+.setup label{display:block;font-weight:700;font-size:15px;margin:12px 0 4px}
+.setup input,.setup select,.setup textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+.setup textarea{min-height:110px;resize:vertical}
+.setup .pri{margin-top:16px;width:100%;border:0;border-radius:12px;padding:12px;min-height:48px;background:var(--blue);color:#fff;font-weight:800;font-size:17px;cursor:pointer}
+.setup small{color:var(--soft)}
+.err{color:#e5484d;font-weight:700}
+</style>
+</head>
+<body>
+<header class="cover">
+  <svg viewBox="0 0 64 64" aria-hidden="true">
+    <ellipse cx="32" cy="58" rx="18" ry="3" fill="#0e2f8a"/>
+    <path d="M12 30c0-14 9-22 20-22s20 8 20 22c0 15-9 26-20 26S12 45 12 30z" fill="#c98a4b"/>
+    <path d="M18 40c2 9 7 14 14 14s12-5 14-14c-4 3-9 4-14 4s-10-1-14-4z" fill="#f3d9b1"/>
+    <path d="M14 14l7 6-9 2zM50 14l-7 6 9 2z" fill="#a86d34"/>
+    <circle cx="23" cy="28" r="9" fill="#fff"/><circle cx="41" cy="28" r="9" fill="#fff"/>
+    <circle cx="23" cy="28" r="9" fill="none" stroke="#18213a" stroke-width="2.5"/>
+    <circle cx="41" cy="28" r="9" fill="none" stroke="#18213a" stroke-width="2.5"/>
+    <path d="M32 27h0" stroke="#18213a" stroke-width="2.5"/><path d="M30 27q2-2 4 0" fill="none" stroke="#18213a" stroke-width="2.5"/>
+    <circle cx="24" cy="29" r="3.5" fill="#18213a"/><circle cx="40" cy="29" r="3.5" fill="#18213a"/>
+    <circle cx="25.2" cy="27.8" r="1.1" fill="#fff"/><circle cx="41.2" cy="27.8" r="1.1" fill="#fff"/>
+    <path d="M29 36l3 5 3-5z" fill="#ffc531"/>
+    <path d="M14 9h36l-18-6z" fill="#18213a"/><path d="M48 9v7" stroke="#ffc531" stroke-width="2"/>
+  </svg>
+  <div><h1>Dr.Lehrer</h1><p>Dein Teammate für Schule und alles andere</p></div>
+  <div class="who" id="who"></div>
+</header>
+
+<main id="main">
+  <div class="note" id="note" hidden></div>
+  <div id="setupWrap" hidden></div>
+  <div class="log" id="log" aria-live="polite"></div>
+</main>
+<footer id="foot">
+  <div class="lockhint" id="lockhint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></div>
+  <div class="inner">
+    <div class="chips" id="chips">
+      <button class="chip" data-q="Ich hab da mal eine Frage.">Ich hab eine Frage</button>
+      <button class="chip" data-q="Mir ist langweilig. Hast du Ideen, was ich mir anschauen oder rausfinden könnte?">Mir ist langweilig</button>
+      <button class="chip" data-q="Ich hab gerade ein YouTube-Video gesehen und will darüber reden.">Über ein Video reden</button>
+      <button class="chip" data-q="Ich hab was gehört und will wissen, ob das wirklich stimmt.">Stimmt das?</button>
+      <button class="chip" data-q="Was kann ich in meiner Gegend alles machen oder entdecken?">Was geht in meiner Gegend?</button>
+      <button class="chip" data-q="Was kann man mit Programmieren alles machen?">Programmieren</button>
+      <button class="chip" data-q="Wie kann ich mir merken, wie Wörter geschrieben werden?">Rechtschreibung merken</button>
+      <button class="chip" data-q="Was kommt in der Schule als Nächstes dran, und wie bereite ich mich am besten vor?">Was kommt in der Schule?</button>
+      <button class="chip" data-q="Let's talk in English.">English</button>
+    </div>
+    <div class="hint" id="hint" hidden></div>
+    <form class="bar" id="form">
+      <textarea id="inp" rows="1" placeholder="Schreib oder halte das Mikro gedrückt …" aria-label="Deine Nachricht"></textarea>
+      <div class="rec" id="rec"><span class="dot"></span><span id="recTime">0:00</span><span class="live" id="live">Ich höre zu …</span></div>
+      <button type="button" class="ib stopb" id="cancelB" aria-label="Verwerfen" style="background:var(--card);border:2px solid var(--line);color:var(--soft)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
+      </button>
+      <button type="button" class="ib mic" id="mic" aria-label="Gedrückt halten zum Sprechen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+      <button class="ib send" id="send" aria-label="Senden" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-2-7z"/></svg>
+      </button>
+    </form>
+    <div class="meta">
+      <label><input type="checkbox" id="auto" checked> Antworten vorlesen</label>
+      <span><button id="parents" type="button">Eltern-Übersicht</button> · <button id="reset" type="button">Neu anfangen</button></span>
+    </div>
+  </div>
+</footer>
+
+<dialog id="dlgReset">
+  <h2>Neu anfangen?</h2>
+  <p>Dr.Lehrer vergisst dann das bisherige Gespräch und alles, was er gelernt hat. Die Einrichtung (Name, Klasse) bleibt.</p>
+  <div class="acts"><button class="sec" id="rNo">Lieber nicht</button><button class="pri" id="rYes">Ja, neu anfangen</button></div>
+</dialog>
+<dialog id="dlgParents">
+  <h2>Eltern-Übersicht</h2>
+  <div id="ov"></div>
+  <details><summary>Einrichtung ändern</summary><p>Hier kannst du Name, Klasse und deine Infos zum Kind neu eingeben.</p><button class="sec" id="editSetup" type="button">Einrichtung öffnen</button></details>
+  <div class="acts"><button class="pri" id="pOk">Schließen</button></div>
+</dialog>
+<script src="/app.js"></script>
+</body>
+</html>

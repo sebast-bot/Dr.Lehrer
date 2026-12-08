@@ -1,0 +1,323 @@
+{
+// ---------- Grundlagen ----------
+const $ = (id) => document.getElementById(id);
+const KEY = "drlehrer-app-v1";
+const log = $("log"), inp = $("inp"), sendBtn = $("send"), mic = $("mic"), main = $("main");
+let state = { profil: {}, verlauf: [], log: [], code: "", eingerichtet: false };
+let status = { code: false, stimme: false, bereit: true };
+let busy = false;
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function scroll() { main.scrollTop = main.scrollHeight; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+function load() { try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.profil) state = { ...state, ...s }; } catch (e) {} }
+function note(t) { const n = $("note"); n.textContent = t; n.hidden = !t; }
+function hint(t, ms) { const h = $("hint"); h.textContent = t; h.hidden = false; if (ms) setTimeout(() => { h.hidden = true; }, ms); }
+
+// ---------- Vorlesen ----------
+let audioEl = null, deVoice = null, unlocked = false;
+function pickVoice() {
+  if (!("speechSynthesis" in window)) return;
+  const vs = speechSynthesis.getVoices().filter((v) => /^de/i.test(v.lang));
+  const male = /markus|yannick|martin|viktor|conrad|stefan|florian|jonas|helmut|hans|male|männlich|mann|de-de-x-deb|de-de-x-deg/i;
+  deVoice = vs.find((v) => male.test(v.name) || male.test(v.voiceURI)) || vs[0] || null;
+}
+if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function unlockAudio() {
+  if (unlocked) return; unlocked = true;
+  try { audioEl = new Audio(); audioEl.src = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"; audioEl.play().catch(() => {}); } catch (e) {}
+  try { if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+}
+document.addEventListener("pointerdown", unlockAudio, { once: false, capture: true });
+
+function stopSpeaking() {
+  try { if (audioEl) audioEl.pause(); } catch (e) {}
+  try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) {}
+}
+async function speak(text) {
+  stopSpeaking();
+  if (status.stimme) {
+    try {
+      const r = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": state.code || "" }, body: JSON.stringify({ text }) });
+      if (r.ok) {
+        const url = URL.createObjectURL(await r.blob());
+        audioEl = audioEl || new Audio();
+        audioEl.src = url; await audioEl.play(); return;
+      }
+    } catch (e) {}
+  }
+  if (!("speechSynthesis" in window)) return;
+  // In Sätze teilen, damit lange Texte nicht abbrechen
+  const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+  for (const p of parts) {
+    const u = new SpeechSynthesisUtterance(p.trim());
+    u.lang = "de-DE"; if (deVoice) u.voice = deVoice; u.rate = 1.03; u.pitch = 0.95;
+    speechSynthesis.speak(u);
+  }
+}
+
+// ---------- Nachrichten anzeigen ----------
+function addMe(text) { log.append(el("div", "msg me", text)); scroll(); }
+function addDr(text, vorlesen) {
+  const b = el("div", "msg dr"); b.append(document.createTextNode(text));
+  const row = el("div", "row"), s = el("button", "say", "Vorlesen");
+  s.type = "button"; s.onclick = () => speak(text); row.append(s); b.append(row);
+  log.append(b); scroll();
+  if (vorlesen) speak(text);
+}
+function addTips(tips) {
+  for (const t of (tips || []).slice(0, 1)) {
+    if (!t || !t.richtig) continue;
+    const d = el("div", "tip");
+    d.append(document.createTextNode("Wort-Tipp: ")); d.append(el("b", "", t.richtig));
+    if (t.falsch) d.append(document.createTextNode(" (statt „" + t.falsch + "“)"));
+    if (t.regel) d.append(document.createTextNode(" · " + t.regel));
+    log.append(d);
+  }
+  scroll();
+}
+function addLinks(links) {
+  const ok = (links || []).slice(0, 3);
+  if (!ok.length) return;
+  const d = el("div", "links");
+  for (const l of ok) {
+    const art = ["youtube", "web", "karte"].includes(l.wo) ? l.wo : "web";
+    const pre = { youtube: "Video: ", web: "Web: ", karte: "Karte: " }[art];
+    let href = "";
+    if (typeof l.url === "string" && /^https:\/\//.test(l.url)) href = l.url;
+    else if (typeof l.suche === "string" && l.suche.trim()) {
+      const base = { youtube: "https://www.youtube.com/results?search_query=", web: "https://www.google.com/search?q=", karte: "https://www.google.com/maps/search/" }[art];
+      href = base + encodeURIComponent(l.suche.trim());
+    }
+    if (!href) continue;
+    const a = el("a", "lnk", pre + (l.titel || l.suche || "Link"));
+    a.href = href; a.target = "_blank"; a.rel = "noopener";
+    d.append(a);
+  }
+  if (d.childNodes.length) { log.append(d); scroll(); }
+}
+function renderWho() {
+  const w = $("who"); w.textContent = ""; const p = state.profil || {};
+  if (p.name) w.append(el("span", "tag y", p.name));
+  if (p.klasse) w.append(el("span", "tag", "Klasse " + String(p.klasse).replace(/\D/g, "")));
+}
+function greet() {
+  const p = state.profil;
+  if (!state.verlauf.length) {
+    addDr("Hallo " + (p.name || "du") + ", ich bin dein Teammate für die Schule und für alles, was dich sonst noch interessiert. Erzähl mir, was ihr gerade in der Schule macht, und ich kann dir gerne helfen.");
+  } else {
+    const thema = p.themen && Object.entries(p.themen)[0];
+    addDr("Hey " + (p.name || "") + ", schön, dass du wieder da bist! " + (thema ? "Letztes Mal ging es um " + thema[1] + " in " + thema[0] + ". Wollen wir da weitermachen?" : "Was beschäftigt dich gerade?"));
+  }
+}
+function renderChat() {
+  log.textContent = "";
+  for (const m of state.verlauf.slice(-12)) m.role === "user" ? addMe(m.content) : addDr(m.content, false);
+  if (state.verlauf.length) log.append(el("div", "wait", "– neue Runde –"));
+  greet();
+}
+
+// ---------- Einrichtung (einmalig, für Eltern) ----------
+function showSetup() {
+  const w = $("setupWrap"); w.textContent = ""; w.hidden = false; log.hidden = true; $("foot").hidden = true;
+  const p = state.profil || {};
+  const f = el("form", "setup");
+  f.append(el("h2", "", "Einrichtung"));
+  f.append(el("small", "", "Einmal kurz ausfüllen. Dr.Lehrer lernt danach im Gespräch von selbst dazu."));
+  const field = (label, node) => { f.append(el("label", "", label)); f.append(node); return node; };
+  let codeIn = null;
+  if (status.code) { codeIn = field("Zugangscode", el("input")); codeIn.value = state.code || ""; codeIn.autocomplete = "off"; }
+  const name = field("Vorname des Kindes", el("input")); name.value = p.name || "";
+  const kl = field("Klasse", el("select"));
+  for (const k of ["5", "6", "7", "8", "9", "10"]) { const o = el("option", "", k); o.value = k; kl.append(o); }
+  kl.value = String(p.klasse || "5").replace(/\D/g, "") || "5";
+  const weg = field("Bildungsweg (ab Klasse 7 wichtig)", el("select"));
+  for (const [v, t] of [["Realschule", "Realschulabschluss"], ["Hauptschule", "Hauptschulabschluss"], ["unbekannt", "Weiß ich noch nicht"]]) { const o = el("option", "", t); o.value = v; weg.append(o); }
+  weg.value = p.bildungsgang || "Realschule";
+  const reg = field("Wohngegend (nur grob, z.B. Region oder nächste größere Stadt)", el("input")); reg.value = p.region || "";
+  const info = field("Was soll Dr.Lehrer über dein Kind wissen? (Interessen, Stärken, woran es arbeitet)", el("textarea")); info.value = p.elterninfo || "";
+  const err = el("p", "err"); err.hidden = true; f.append(err);
+  const btn = el("button", "pri", "Speichern und loslegen"); btn.type = "submit"; f.append(btn);
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!name.value.trim()) { err.textContent = "Bitte einen Vornamen eingeben."; err.hidden = false; return; }
+    if (codeIn) state.code = codeIn.value.trim();
+    state.profil = { ...state.profil, name: name.value.trim(), klasse: kl.value, bildungsgang: weg.value, region: reg.value.trim(), elterninfo: info.value.trim() };
+    state.eingerichtet = true; save();
+    w.hidden = true; log.hidden = false; $("foot").hidden = false;
+    renderWho(); renderChat();
+  };
+  w.append(f);
+}
+
+// ---------- Senden ----------
+async function ask(text) {
+  text = (text || "").trim();
+  if (busy || !text) return;
+  busy = true; sendBtn.disabled = true;
+  stopSpeaking();
+  addMe(text);
+  state.verlauf.push({ role: "user", content: text });
+  const w = el("div", "wait", "Dr.Lehrer denkt nach …"); log.append(w); scroll();
+  try {
+    const r = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-app-code": state.code || "" },
+      body: JSON.stringify({ profil: state.profil, verlauf: state.verlauf.slice(-30) }),
+    });
+    const data = await r.json().catch(() => ({}));
+    w.remove();
+    if (!r.ok) {
+      state.verlauf.pop();
+      const msg = {
+        code: "Der Zugangscode stimmt nicht. Öffne unten die Eltern-Übersicht und dann die Einrichtung.",
+        schluessel: "Der Schlüssel für Dr.Lehrer fehlt oder ist falsch. Das muss einmal in den Einstellungen eingetragen werden.",
+        guthaben: "Das Guthaben für Dr.Lehrer ist aufgebraucht. Bitte bei Anthropic aufladen.",
+        pause: "Kurze Verschnaufpause, versuch es gleich nochmal.",
+      }[data.fehler] || "Da hat etwas nicht geklappt. Versuch es gleich nochmal.";
+      log.append(el("div", "wait", msg)); scroll();
+      return;
+    }
+    const antwort = data.antwort || "Hm, sag das bitte nochmal.";
+    state.verlauf.push({ role: "assistant", content: antwort });
+    if (data.profil && typeof data.profil === "object") {
+      state.profil = { ...data.profil, name: state.profil.name, elterninfo: state.profil.elterninfo, region: data.profil.region || state.profil.region };
+    }
+    if (data.thema) {
+      const last = state.log[state.log.length - 1];
+      if (!last || last.t !== data.thema) state.log.push({ d: new Date().toLocaleDateString("de-DE"), t: data.thema });
+      state.log = state.log.slice(-200);
+    }
+    state.verlauf = state.verlauf.slice(-80);
+    addTips(data.tipps);
+    addDr(antwort, $("auto").checked);
+    addLinks(data.links);
+    renderWho(); save();
+  } catch (e) {
+    w.remove(); state.verlauf.pop();
+    log.append(el("div", "wait", "Keine Verbindung. Bist du online?")); scroll();
+  } finally { busy = false; sendBtn.disabled = false; }
+}
+
+// ---------- Eingabefeld ----------
+function grow() { inp.style.height = "auto"; inp.style.height = Math.min(inp.scrollHeight, 140) + "px"; swap(); }
+function swap() { const has = inp.value.trim().length > 0; sendBtn.hidden = !has || rec.active; mic.hidden = has && !rec.active; }
+inp.addEventListener("input", grow);
+inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) { e.preventDefault(); $("form").requestSubmit(); } });
+$("form").addEventListener("submit", (e) => { e.preventDefault(); const t = inp.value; inp.value = ""; grow(); ask(t); });
+$("chips").addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) ask(b.dataset.q); });
+
+// ---------- Sprechen wie bei WhatsApp ----------
+// Gedrückt halten = aufnehmen, loslassen = senden, nach oben ziehen = feststellen, nach links ziehen = abbrechen.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const rec = { active: false, locked: false, startY: 0, startX: 0, text: "", interim: "", recog: null, timer: null, t0: 0, cancel: false };
+const MIC_SVG = mic.innerHTML;
+const SEND_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-2-7z"/></svg>';
+function recUI(on) {
+  mic.innerHTML = on && rec.locked ? SEND_SVG : MIC_SVG;
+  $("rec").classList.toggle("on", on); inp.hidden = on;
+  $("lockhint").classList.toggle("on", on && !rec.locked);
+  $("cancelB").classList.toggle("on", on && rec.locked);
+  mic.classList.toggle("on", on && !rec.locked); mic.classList.toggle("locked", on && rec.locked);
+  mic.setAttribute("aria-label", on && rec.locked ? "Senden" : "Gedrückt halten zum Sprechen");
+  if (on) { rec.t0 = Date.now(); clearInterval(rec.timer); rec.timer = setInterval(() => { const s = Math.floor((Date.now() - rec.t0) / 1000); $("recTime").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }, 250); }
+  else { clearInterval(rec.timer); $("recTime").textContent = "0:00"; $("live").textContent = "Ich höre zu …"; }
+  swap();
+}
+function startRec() {
+  if (!SR) { hint("Auf diesem Handy geht das Mikro in der App leider nicht. Tippe ins Textfeld und nutze das Mikrofon auf deiner Tastatur.", 9000); inp.focus(); return false; }
+  stopSpeaking();
+  rec.active = true; rec.locked = false; rec.cancel = false; rec.text = ""; rec.interim = "";
+  const r = new SR(); rec.recog = r;
+  r.lang = "de-DE"; r.continuous = true; r.interimResults = true;
+  r.onresult = (ev) => {
+    let fin = "", tmp = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) { const t = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += t; else tmp += t; }
+    if (fin) rec.text = (rec.text + " " + fin).trim();
+    rec.interim = tmp;
+    $("live").textContent = (rec.text + " " + tmp).trim() || "Ich höre zu …";
+  };
+  r.onerror = (ev) => {
+    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { hint("Bitte erlaube Dr.Lehrer den Zugriff aufs Mikrofon (in den Browser- oder Handy-Einstellungen).", 9000); rec.cancel = true; finishRec(); }
+  };
+  r.onend = () => {
+    // Manche Handys beenden die Erkennung nach einer Pause: weitermachen, solange aufgenommen wird
+    if (rec.active && rec.recog === r) { try { r.start(); } catch (e) {} }
+  };
+  try { r.start(); } catch (e) {}
+  if (navigator.vibrate) navigator.vibrate(30);
+  recUI(true);
+  return true;
+}
+function finishRec() {
+  if (!rec.active) return;
+  rec.active = false;
+  const r = rec.recog; rec.recog = null;
+  try { r && r.stop(); } catch (e) {}
+  recUI(false); $("hint").hidden = true;
+  // kurz warten, damit die letzten Worte noch ankommen
+  setTimeout(() => {
+    const t = (rec.text + " " + rec.interim).trim();
+    if (!rec.cancel && t) ask(t);
+    else if (!rec.cancel && !t) hint("Ich habe nichts verstanden. Halte das Mikro gedrückt und sprich.", 4000);
+    rec.text = ""; rec.interim = "";
+  }, 350);
+}
+mic.addEventListener("pointerdown", (e) => {
+  if (inp.value.trim()) return;
+  e.preventDefault();
+  if (rec.active && rec.locked) { finishRec(); return; } // festgestellt: Tippen = senden
+  rec.startY = e.clientY; rec.startX = e.clientX;
+  try { mic.setPointerCapture(e.pointerId); } catch (err) {}
+  startRec();
+});
+mic.addEventListener("pointermove", (e) => {
+  if (!rec.active || rec.locked) return;
+  if (rec.startY - e.clientY > 70) { rec.locked = true; if (navigator.vibrate) navigator.vibrate(20); recUI(true); hint("Festgestellt. Sprich in Ruhe, dann tippe auf den roten Knopf zum Senden.", 4000); }
+  else if (rec.startX - e.clientX > 110) { rec.cancel = true; finishRec(); $("hint").hidden = false; hint("Abgebrochen.", 2000); }
+});
+const release = () => { if (rec.active && !rec.locked) finishRec(); };
+mic.addEventListener("pointerup", release);
+mic.addEventListener("pointercancel", release);
+mic.addEventListener("contextmenu", (e) => e.preventDefault());
+$("cancelB").onclick = () => { rec.cancel = true; finishRec(); };
+
+// ---------- Eltern-Übersicht ----------
+function renderOverview() {
+  const ov = $("ov"); ov.textContent = ""; const p = state.profil || {};
+  const block = (titel, items) => {
+    items = (items || []).filter(Boolean); if (!items.length) return;
+    ov.append(el("h3", "", titel)); const ul = el("ul");
+    for (const i of items) ul.append(el("li", "", String(i))); ov.append(ul);
+  };
+  block("Interessen", p.interessen);
+  block("Stärken", p.staerken);
+  block("Woran er arbeitet", p.ueben);
+  block("Aktuelle Schulthemen", Object.entries(p.themen || {}).map(([f, t]) => f + ": " + t));
+  block("Selbsteinschätzungen", Object.entries(p.skalen || {}).map(([k, v]) => k + ": " + v));
+  block("Ziele und Ideen", p.ziele);
+  block("Orte, die er kennt", p.orte);
+  if (p.notizen) block("Notizen von Dr.Lehrer", [p.notizen]);
+  block("Letzte Gesprächsthemen", (state.log || []).slice(-30).reverse().map((x) => x.d + "  " + x.t));
+  if (!ov.childNodes.length) ov.append(el("p", "", "Noch keine Gespräche. Sobald dein Kind mit Dr.Lehrer redet, erscheinen hier Themen und Interessen."));
+}
+$("parents").onclick = () => { renderOverview(); $("dlgParents").showModal(); };
+$("pOk").onclick = () => $("dlgParents").close();
+$("editSetup").onclick = () => { $("dlgParents").close(); showSetup(); };
+$("reset").onclick = () => $("dlgReset").showModal();
+$("rNo").onclick = () => $("dlgReset").close();
+$("rYes").onclick = () => {
+  $("dlgReset").close();
+  const keep = { name: state.profil.name, klasse: state.profil.klasse, bildungsgang: state.profil.bildungsgang, region: state.profil.region, elterninfo: state.profil.elterninfo };
+  state = { ...state, profil: keep, verlauf: [], log: [] }; save(); renderWho(); renderChat();
+};
+
+// ---------- Start ----------
+load();
+renderWho();
+fetch("/api/status").then((r) => r.json()).then((s) => { status = s; }).catch(() => {}).finally(() => {
+  if (!status.bereit) note("Dr.Lehrer ist noch nicht fertig eingerichtet: Der Schlüssel fehlt noch.");
+  if (!state.eingerichtet || (status.code && !state.code)) showSetup(); else renderChat();
+});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
