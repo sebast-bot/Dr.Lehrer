@@ -101,19 +101,25 @@ function renderWho() {
   if (p.name) w.append(el("span", "tag y", p.name));
   if (p.klasse) w.append(el("span", "tag", "Klasse " + String(p.klasse).replace(/\D/g, "")));
 }
+function hero(parts) {
+  const h = el("div", "hero");
+  for (const [t, acc] of parts) h.append(acc ? el("em", "", t) : document.createTextNode(t));
+  log.append(h); scroll();
+}
 function greet() {
   const p = state.profil;
   if (!state.verlauf.length) {
-    addDr("Hallo " + (p.name || "du") + ", ich bin dein Teammate für die Schule und für alles, was dich sonst noch interessiert. Erzähl mir, was ihr gerade in der Schule macht, und ich kann dir gerne helfen.");
+    hero([["Hallo " + (p.name || "du") + ", ich bin dein ", false], ["Teammate", true], [" für die Schule und für alles, was dich sonst noch interessiert. Erzähl mir, was ihr gerade in der Schule macht, und ich kann dir gerne helfen.", false]]);
   } else {
     const thema = p.themen && Object.entries(p.themen)[0];
-    addDr("Hey " + (p.name || "") + ", schön, dass du wieder da bist! " + (thema ? "Letztes Mal ging es um " + thema[1] + " in " + thema[0] + ". Wollen wir da weitermachen?" : "Was beschäftigt dich gerade?"));
+    hero([["Hey " + (p.name || "") + ", ", false], ["schön, dass du wieder da bist.", true], [thema ? " Letztes Mal ging es um " + thema[1] + " in " + thema[0] + ". Weitermachen?" : " Was beschäftigt dich gerade?", false]]);
   }
 }
 function renderChat() {
   log.textContent = "";
-  for (const m of state.verlauf.slice(-12)) m.role === "user" ? addMe(m.content) : addDr(m.content, false);
-  if (state.verlauf.length) log.append(el("div", "wait", "– neue Runde –"));
+  if (state.verlauf.length) {
+    for (const m of state.verlauf.slice(-12)) m.role === "user" ? addMe(m.content) : addDr(m.content, false);
+  }
   greet();
 }
 
