@@ -255,7 +255,54 @@ function recUI(on) {
   else { clearInterval(rec.timer); $("recTime").textContent = "0:00"; $("live").textContent = "Ich höre zu …"; }
   swap();
 }
+// Aufnahme über ElevenLabs: ohne Piepen, auch in Opera. Wird genutzt, wenn der ElevenLabs-Schlüssel da ist.
+let sttOff = false;
+const CAN_RECORD = !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+function startRecAudio() {
+  stopSpeaking();
+  rec.active = true; rec.locked = false; rec.cancel = false; rec.text = ""; rec.interim = ""; rec.audio = true; rec.chunks = [];
+  $("live").textContent = "Ich höre zu …";
+  if (navigator.vibrate) navigator.vibrate(30);
+  recUI(true);
+  navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then((stream) => {
+    if (!rec.active) { stream.getTracks().forEach((t) => t.stop()); return; }
+    const typ = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
+    const mr = typ ? new MediaRecorder(stream, { mimeType: typ, audioBitsPerSecond: 32000 }) : new MediaRecorder(stream);
+    rec.mr = mr; rec.stream = stream;
+    mr.ondataavailable = (e) => { if (e.data && e.data.size) rec.chunks.push(e.data); };
+    mr.start(250);
+    rec.maxT = setTimeout(() => { if (rec.active) finishRec(); }, 170000);
+  }).catch((err) => {
+    rec.cancel = true; finishRec();
+    hint("Bitte erlaube Dr.L den Zugriff aufs Mikrofon (im Browser oder in den Handy-Einstellungen) und versuch es nochmal.", 10000);
+  });
+  return true;
+}
+function finishRecAudio() {
+  clearTimeout(rec.maxT);
+  const mr = rec.mr, stream = rec.stream, cancel = rec.cancel, dauer = Date.now() - rec.t0;
+  rec.mr = null; rec.stream = null; rec.audio = false;
+  recUI(false); $("hint").hidden = true;
+  const done = async () => {
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    if (cancel) return;
+    const blob = new Blob(rec.chunks, { type: (mr && mr.mimeType) || "audio/webm" });
+    rec.chunks = [];
+    if (dauer < 600 || blob.size < 1500) { hint("Mikro gedrückt halten, solange du sprichst, dann loslassen.", 4000); return; }
+    hint("Ich schreibe mit …");
+    try {
+      const r = await fetch("/api/stt", { method: "POST", headers: { "Content-Type": blob.type, "x-app-code": state.code || "" }, body: blob });
+      const d = await r.json().catch(() => ({}));
+      $("hint").hidden = true;
+      if (r.ok) { if (d.text) ask(d.text); else hint("Ich habe nichts verstanden. Sprich etwas näher am Handy.", 4000); return; }
+      sttOff = true; // nächstes Mal die Erkennung des Geräts nehmen
+      hint("Die Spracherkennung hat gerade nicht geklappt (" + (d.status || r.status) + "). Versuch es nochmal.", 8000);
+    } catch (e) { hint("Keine Verbindung. Bist du online?", 5000); }
+  };
+  if (mr && mr.state !== "inactive") { mr.onstop = done; try { mr.stop(); } catch (e) { done(); } } else done();
+}
 function startRec() {
+  if (status.stimme && CAN_RECORD && !sttOff) return startRecAudio();
   if (!SR || SR_UNRELIABLE || srBroken()) { noMicHint(); return false; }
   stopSpeaking();
   rec.active = true; rec.locked = false; rec.cancel = false; rec.text = ""; rec.interim = "";
@@ -289,6 +336,7 @@ function startRec() {
 function finishRec() {
   if (!rec.active) return;
   rec.active = false;
+  if (rec.audio) return finishRecAudio();
   const r = rec.recog; rec.recog = null;
   try { r && r.stop(); } catch (e) {}
   recUI(false); $("hint").hidden = true;
