@@ -35,6 +35,8 @@ function unlockAudio() {
 }
 document.addEventListener("pointerdown", unlockAudio, { once: false, capture: true });
 
+let lastVoice = "";
+function voiceInfo(t) { lastVoice = t; const n = document.getElementById("voiceNote"); if (n && document.getElementById("dlgParents").open) n.textContent = "Gerade aktiv: " + t; }
 function stopSpeaking() {
   try { if (audioEl) audioEl.pause(); } catch (e) {}
   try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) {}
@@ -47,10 +49,15 @@ async function speak(text) {
       if (r.ok) {
         const url = URL.createObjectURL(await r.blob());
         audioEl = audioEl || new Audio();
-        audioEl.src = url; await audioEl.play(); return;
+        audioEl.src = url;
+        try { await audioEl.play(); voiceInfo("ElevenLabs (" + (state.stimme === "f" ? "Jessica" : "Liam") + ")"); return; }
+        catch (e) { voiceInfo("Handy-Stimme, weil das Abspielen blockiert wurde: " + (e && e.name || e)); }
+      } else {
+        const d = await r.json().catch(() => ({}));
+        voiceInfo("Handy-Stimme, weil ElevenLabs nicht antwortet (" + (d.status || r.status) + (d.detail ? ": " + d.detail : "") + ")");
       }
-    } catch (e) {}
-  }
+    } catch (e) { voiceInfo("Handy-Stimme, keine Verbindung zu ElevenLabs"); }
+  } else voiceInfo("Handy-Stimme (ElevenLabs-Schlüssel fehlt)");
   if (!("speechSynthesis" in window)) return;
   // Möglichst am Stück sprechen (flüssiger); nur sehr lange Texte in Absätze teilen
   const parts = text.length > 600 ? (text.match(/[^.!?]+(?:[.!?]+|$)/g) || [text]).reduce((acc, p) => { if (acc.length && (acc[acc.length - 1] + p).length < 500) acc[acc.length - 1] += p; else acc.push(p); return acc; }, []) : [text];
@@ -336,7 +343,7 @@ function renderVoices() {
   const sel = $("voiceSel"); sel.textContent = "";
   for (const [v, t] of [["m", "Männlich"], ["f", "Weiblich"]]) { const o = el("option", "", t); o.value = v; sel.append(o); }
   sel.value = state.stimme === "f" ? "f" : "m";
-  $("voiceNote").textContent = status.stimme ? "" : "Für eine sehr natürliche Stimme fehlt noch der ElevenLabs-Schlüssel. Bis dahin liest die beste Stimme des Geräts vor.";
+  $("voiceNote").textContent = status.stimme ? (lastVoice ? "Gerade aktiv: " + lastVoice : "") : "Für eine sehr natürliche Stimme fehlt noch der ElevenLabs-Schlüssel. Bis dahin liest die beste Stimme des Geräts vor.";
 }
 $("voiceSel").onchange = () => { state.stimme = $("voiceSel").value; save(); };
 $("voiceTry").onclick = () => { state.stimme = $("voiceSel").value; save(); speak("Hey, ich bin Dr. L. So klinge ich mit dieser Stimme. Worüber wollen wir heute reden?"); };

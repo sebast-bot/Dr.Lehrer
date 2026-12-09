@@ -3,7 +3,13 @@
 // ELEVENLABS_VOICE_ID wählt die Stimme (Standard: "Liam", junge, klare Männerstimme).
 export default async function handler(req, res) {
   const key = process.env.ELEVENLABS_API_KEY;
-  if (!key) return res.status(404).json({ fehler: "aus" });
+  if (!key) return res.status(404).json({ fehler: "aus", detail: "ELEVENLABS_API_KEY fehlt" });
+  // Kurzer Selbsttest ohne Zugangscode: /api/tts?test=1 (erzeugt nur ein Wort)
+  if (req.method === "GET" && req.query && req.query.test) {
+    const t = await elevenlabs(key.trim(), "TX3LPaxmHKxFdv7VOQHJ", "Test");
+    if (t.ok) return res.status(200).json({ ok: true, key: aussehen(key) });
+    return res.status(200).json({ ok: false, status: t.status, detail: await grund(t), key: aussehen(key) });
+  }
   if (req.method !== "POST") return res.status(405).end();
   if (process.env.APP_CODE && req.headers["x-app-code"] !== process.env.APP_CODE) return res.status(401).end();
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
@@ -12,12 +18,23 @@ export default async function handler(req, res) {
   // Zwei Stimmen: männlich (Liam) und weiblich (Jessica)
   const ERLAUBT = ["TX3LPaxmHKxFdv7VOQHJ", "cgSgspJ2msm6clMCkdW9"];
   const voice = body.voice === "f" ? ERLAUBT[1] : body.voice === "m" ? ERLAUBT[0] : ERLAUBT.includes(body.voice) ? body.voice : (process.env.ELEVENLABS_VOICE_ID || "TX3LPaxmHKxFdv7VOQHJ");
-  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}`, {
+  const r = await elevenlabs(key.trim(), voice, text);
+  if (!r.ok) return res.status(502).json({ fehler: "tts", status: r.status, detail: await grund(r) });
+  res.setHeader("Content-Type", "audio/mpeg");
+  res.status(200).send(Buffer.from(await r.arrayBuffer()));
+}
+
+function elevenlabs(key, voice, text) {
+  return fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}`, {
     method: "POST",
     headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
     body: JSON.stringify({ text, model_id: "eleven_multilingual_v2", voice_settings: { stability: 0.45, similarity_boost: 0.8, style: 0.15, use_speaker_boost: true } }),
   });
-  if (!r.ok) return res.status(502).json({ fehler: "tts" });
-  res.setHeader("Content-Type", "audio/mpeg");
-  res.status(200).send(Buffer.from(await r.arrayBuffer()));
 }
+// Fehlermeldung von ElevenLabs lesbar machen (ohne den Schlüssel zu zeigen)
+async function grund(r) {
+  const t = await r.text().catch(() => "");
+  try { const j = JSON.parse(t); const d = j.detail || j; return String(d.message || d.status || JSON.stringify(d)).slice(0, 300); } catch (e) { return t.slice(0, 300); }
+}
+// Nur Form des Schlüssels zeigen, nie den Schlüssel selbst
+function aussehen(k) { const s = String(k); return { laenge: s.length, beginnt_mit_sk: s.trim().startsWith("sk_"), leerzeichen_oder_umbruch: /\s/.test(s.trim()) }; }
