@@ -405,6 +405,7 @@ function renderOverview() {
   block("Selbsteinschätzungen", Object.entries(p.skalen || {}).map(([k, v]) => k + ": " + v));
   block("Ziele und Ideen", p.ziele);
   block("Orte, die er kennt", p.orte);
+  block("Feedback von ihm zur App", p.feedback);
   if (p.notizen) block("Notizen von Dr.Lehrer", [p.notizen]);
   block("Letzte Gesprächsthemen", (state.log || []).slice(-30).reverse().map((x) => x.d + "  " + x.t));
   if (!ov.childNodes.length) ov.append(el("p", "", "Noch keine Gespräche. Sobald dein Kind mit Dr.Lehrer redet, erscheinen hier Themen und Interessen."));
