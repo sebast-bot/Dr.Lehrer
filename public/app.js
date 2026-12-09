@@ -16,19 +16,16 @@ function hint(t, ms) { const h = $("hint"); h.textContent = t; h.hidden = false;
 
 // ---------- Vorlesen ----------
 let audioEl = null, deVoice = null, unlocked = false;
+let deVoiceF = null;
 function pickVoice() {
   if (!("speechSynthesis" in window)) return;
   const vs = speechSynthesis.getVoices().filter((v) => /^de/i.test(v.lang));
-  const score = (v) => {
-    const n = (v.name + " " + v.voiceURI).toLowerCase();
-    let s = 0;
-    if (/natural|neural|online|premium|enhanced|wavenet|network/.test(n)) s += 10; // natürlich klingende Stimmen zuerst
-    if (/conrad|killian|florian|markus|yannick|martin|viktor|stefan|jonas|ralf|bernd|male|männlich|de-de-x-deb|de-de-x-deg/.test(n)) s += 5;
-    if (/katja|amala|seraphina|louisa|anna|petra|helena|hedda|female|weiblich|de-de-x-dea|de-de-x-nfh/.test(n)) s -= 6;
-    if (v.localService === false) s += 1;
-    return s;
-  };
-  deVoice = vs.sort((a, b) => score(b) - score(a))[0] || null;
+  const MALE = /conrad|killian|florian|markus|yannick|martin|viktor|stefan|jonas|ralf|bernd|male|männlich|de-de-x-deb|de-de-x-deg/;
+  const FEMALE = /katja|amala|seraphina|louisa|anna|petra|helena|hedda|vicki|female|weiblich|de-de-x-dea|de-de-x-nfh|google deutsch/;
+  const base = (v) => { const n = (v.name + " " + v.voiceURI).toLowerCase(); return (/natural|neural|online|premium|enhanced|wavenet|network/.test(n) ? 10 : 0) + (v.localService === false ? 1 : 0); };
+  const tag = (v) => (v.name + " " + v.voiceURI).toLowerCase();
+  deVoice = [...vs].sort((a, b) => (base(b) + (MALE.test(tag(b)) ? 5 : FEMALE.test(tag(b)) ? -6 : 0)) - (base(a) + (MALE.test(tag(a)) ? 5 : FEMALE.test(tag(a)) ? -6 : 0)))[0] || null;
+  deVoiceF = [...vs].sort((a, b) => (base(b) + (FEMALE.test(tag(b)) ? 5 : MALE.test(tag(b)) ? -6 : 0)) - (base(a) + (FEMALE.test(tag(a)) ? 5 : MALE.test(tag(a)) ? -6 : 0)))[0] || null;
 }
 if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 function unlockAudio() {
@@ -44,10 +41,9 @@ function stopSpeaking() {
 }
 async function speak(text) {
   stopSpeaking();
-  const wahl = state.stimme || "";
-  if (status.stimme && !wahl.startsWith("dev:")) {
+  if (status.stimme) {
     try {
-      const r = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": state.code || "" }, body: JSON.stringify({ text, voice: (state.stimme || "").startsWith("el:") ? state.stimme.slice(3) : undefined }) });
+      const r = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": state.code || "" }, body: JSON.stringify({ text, voice: state.stimme === "f" ? "f" : "m" }) });
       if (r.ok) {
         const url = URL.createObjectURL(await r.blob());
         audioEl = audioEl || new Audio();
@@ -60,8 +56,7 @@ async function speak(text) {
   const parts = text.length > 600 ? (text.match(/[^.!?]+(?:[.!?]+|$)/g) || [text]).reduce((acc, p) => { if (acc.length && (acc[acc.length - 1] + p).length < 500) acc[acc.length - 1] += p; else acc.push(p); return acc; }, []) : [text];
   for (const p of parts) {
     const u = new SpeechSynthesisUtterance(p.trim());
-    let v = deVoice;
-    if (wahl.startsWith("dev:")) v = speechSynthesis.getVoices().find((x) => x.voiceURI === wahl.slice(4)) || deVoice;
+    const v = state.stimme === "f" ? (deVoiceF || deVoice) : deVoice;
     u.lang = "de-DE"; if (v) u.voice = v; u.rate = 1; u.pitch = 1;
     speechSynthesis.speak(u);
   }
@@ -337,23 +332,11 @@ function renderOverview() {
   block("Letzte Gesprächsthemen", (state.log || []).slice(-30).reverse().map((x) => x.d + "  " + x.t));
   if (!ov.childNodes.length) ov.append(el("p", "", "Noch keine Gespräche. Sobald dein Kind mit Dr.Lehrer redet, erscheinen hier Themen und Interessen."));
 }
-const EL_VOICES = [["TX3LPaxmHKxFdv7VOQHJ", "Liam – jung, klar"], ["bIHbv24MWmeRgasZH58o", "Will – jung, freundlich"], ["iP95p4xoKVk53GoZ742B", "Chris – locker"], ["cjVigY5qzO86Huf0OWal", "Eric – freundlich"], ["IKne3meq5aSn9XLyUdCD", "Charlie – natürlich"], ["nPczCjzI2devNBz1zQrb", "Brian – tief"], ["onwK4e9ZLuTAKqWW03F9", "Daniel – souverän"], ["JBFqnCBsd6RMkjVDRZzb", "George – warm"]];
 function renderVoices() {
   const sel = $("voiceSel"); sel.textContent = "";
-  if (status.stimme) {
-    const g = el("optgroup"); g.label = "Natürliche Stimmen";
-    for (const [id, name] of EL_VOICES) { const o = el("option", "", name); o.value = "el:" + id; g.append(o); }
-    sel.append(g);
-  }
-  const dev = ("speechSynthesis" in window) ? speechSynthesis.getVoices().filter((v) => /^de/i.test(v.lang)) : [];
-  if (dev.length) {
-    const g = el("optgroup"); g.label = "Stimmen auf diesem Gerät";
-    for (const v of dev) { const o = el("option", "", v.name); o.value = "dev:" + v.voiceURI; g.append(o); }
-    sel.append(g);
-  }
-  if (!sel.options.length) { const o = el("option", "", "Standard-Stimme des Geräts"); o.value = ""; sel.append(o); }
-  sel.value = state.stimme || (status.stimme ? "el:TX3LPaxmHKxFdv7VOQHJ" : (deVoice ? "dev:" + deVoice.voiceURI : ""));
-  $("voiceNote").textContent = status.stimme ? "Die natürlichen Stimmen sprechen auch Deutsch, obwohl die Namen englisch sind." : "Für sehr natürliche Stimmen fehlt noch der ElevenLabs-Schlüssel. Bis dahin kannst du hier eine Stimme vom Gerät wählen.";
+  for (const [v, t] of [["m", "Männlich"], ["f", "Weiblich"]]) { const o = el("option", "", t); o.value = v; sel.append(o); }
+  sel.value = state.stimme === "f" ? "f" : "m";
+  $("voiceNote").textContent = status.stimme ? "" : "Für eine sehr natürliche Stimme fehlt noch der ElevenLabs-Schlüssel. Bis dahin liest die beste Stimme des Geräts vor.";
 }
 $("voiceSel").onchange = () => { state.stimme = $("voiceSel").value; save(); };
 $("voiceTry").onclick = () => { state.stimme = $("voiceSel").value; save(); speak("Hey, ich bin Dr. L. So klinge ich mit dieser Stimme. Worüber wollen wir heute reden?"); };

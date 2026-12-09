@@ -9,9 +9,9 @@ export default async function handler(req, res) {
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
   const text = String(body.text || "").slice(0, 2500);
   if (!text.trim()) return res.status(400).end();
-  // Erlaubte Stimmen zum Auswählen in der App (ElevenLabs-Standardstimmen, männlich)
-  const ERLAUBT = ["TX3LPaxmHKxFdv7VOQHJ", "bIHbv24MWmeRgasZH58o", "iP95p4xoKVk53GoZ742B", "cjVigY5qzO86Huf0OWal", "IKne3meq5aSn9XLyUdCD", "nPczCjzI2devNBz1zQrb", "onwK4e9ZLuTAKqWW03F9", "JBFqnCBsd6RMkjVDRZzb"];
-  const voice = ERLAUBT.includes(body.voice) ? body.voice : (process.env.ELEVENLABS_VOICE_ID || "TX3LPaxmHKxFdv7VOQHJ");
+  // Zwei Stimmen: männlich (Liam) und weiblich (Jessica)
+  const ERLAUBT = ["TX3LPaxmHKxFdv7VOQHJ", "cgSgspJ2msm6clMCkdW9"];
+  const voice = body.voice === "f" ? ERLAUBT[1] : body.voice === "m" ? ERLAUBT[0] : ERLAUBT.includes(body.voice) ? body.voice : (process.env.ELEVENLABS_VOICE_ID || "TX3LPaxmHKxFdv7VOQHJ");
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}`, {
     method: "POST",
     headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
