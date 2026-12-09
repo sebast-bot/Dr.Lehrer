@@ -2,6 +2,7 @@
 // Braucht die Umgebungsvariable ANTHROPIC_API_KEY. Optional: APP_CODE (Zugangscode).
 import Anthropic from "@anthropic-ai/sdk";
 import { roadmapKlasse5 } from "./_lib/schuljahr.js";
+import { FAMILIE } from "./_lib/familie.js";
 
 let client = null;
 
@@ -102,6 +103,8 @@ function dynamicText(profil, anzahl, gesprochen) {
 EINGABE: Seine letzte Nachricht hat er ${gesprochen ? "GESPROCHEN (diktiert): Rechtschreibung nicht bewerten, Grammatik und Ausdruck schon" : "GETIPPT"}.
 
 PHASE: ${anzahl < 40 ? "IHR LERNT EUCH GERADE ERST KENNEN. Sei jetzt besonders neugierig. Beantworte seine Frage, und stell dann fast immer eine gezielte Rückfrage, um herauszufinden, wo er gerade steht: was ihr gerade in welchem Fach macht, was ihm leicht fällt und was schwer, wann die nächste Arbeit ist, was er gerade braucht, was ihn außerhalb der Schule interessiert. Sammle so viel wie möglich und speichere es im Profil. Trotzdem nur EINE Frage pro Nachricht." : "Ihr kennt euch schon. Frag weiter neugierig nach, wo es passt."}
+
+${FAMILIE}
 
 WAS DU SCHON WEISST (Profil)
 ${JSON.stringify(profil)}
