@@ -90,7 +90,7 @@ function addTips(tips) {
   scroll();
 }
 function addLinks(links) {
-  const ok = (links || []).slice(0, 3);
+  const ok = (links || []).slice(0, 5);
   if (!ok.length) return;
   const d = el("div", "links");
   for (const l of ok) {
