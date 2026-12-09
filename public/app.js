@@ -139,7 +139,7 @@ function renderChat() {
 // ---------- Was Papa schon erzählt hat (Startwissen) ----------
 const START = {
   name: "Mikosch", klasse: "5", bildungsgang: "Realschule", region: "Oberlausitz, Sachsen",
-  elterninfo: "Miko (Mikosch) ist 10/11, Klasse 5 Oberschule in Sachsen, mitten im Schuljahr. Gute Realschul- bis mittlere Gymnasialempfehlung. Gut in Mathe, liest gut, stark in Erdkunde/Geografie und Gesteinen. Rechtschreibung ist seine Baustelle. Hat richtig Bock auf Englisch, Länder und Reisen (war schon in London, Paris, auf einem Roadtrip an der US-Ostküste und in vielen Teilen Deutschlands). Spielt Fußball, ist aktiv, offen, hat viele Freunde. Zockt GTA und The Last of Us (mit Papa), auf dem Handy Clash of Clans, Brawl Stars, vielleicht Clash Royale. Interessiert sich auch für Alltagsthemen wie Kochen und Geld fürs Hobby sparen. Sehr breit interessiert. Papa ist beruflich oft unterwegs.",
+  elterninfo: "Er heißt Mikosch, 10/11 Jahre. Sein Spitzname ist Miki: Frag ihn erst, ob du ihn so nennen darfst (wenn ihr euch gut versteht, gern schon am ersten Tag, das bricht das Eis), und merk dir seine Antwort im Profil unter rufname. Er ist in Klasse 5 Oberschule in Sachsen, mitten im Schuljahr. Gute Realschul- bis mittlere Gymnasialempfehlung. Gut in Mathe, liest gut, stark in Erdkunde/Geografie und Gesteinen. Rechtschreibung ist seine Baustelle. Hat richtig Bock auf Englisch, Länder und Reisen (war schon in London, Paris, auf einem Roadtrip an der US-Ostküste und in vielen Teilen Deutschlands). Spielt Fußball, ist aktiv, offen, hat viele Freunde. Zockt GTA und The Last of Us (mit Papa), auf dem Handy Clash of Clans, Brawl Stars, vielleicht Clash Royale. Interessiert sich auch für Alltagsthemen wie Kochen und Geld fürs Hobby sparen. Sehr breit interessiert. Papa ist beruflich oft unterwegs.",
   interessen: ["Englisch", "Länder und Reisen", "Fußball", "Gesteine und Geografie", "Gaming (GTA, The Last of Us)", "Clash of Clans", "Brawl Stars", "Kochen", "Geld und Sparen"],
   staerken: ["Mathe", "Lesen", "Erdkunde/Geografie"],
   ueben: ["Rechtschreibung"],
@@ -430,7 +430,10 @@ $("rYes").onclick = () => {
 
 // ---------- Start ----------
 load();
-if (!state.startWissen) { state.profil = mitStart(state.profil); state.startWissen = 1; save(); }
+if ((state.startWissen || 0) < 2) {
+  if (state.profil && /^Miko \(Mikosch\)/.test(state.profil.elterninfo || "")) state.profil.elterninfo = START.elterninfo;
+  state.profil = mitStart(state.profil); state.startWissen = 2; save();
+}
 renderWho();
 fetch("/api/status").then((r) => r.json()).then((s) => { status = s; }).catch(() => {}).finally(() => {
   if (!status.bereit) note("Dr.Lehrer ist noch nicht fertig eingerichtet: Der Schlüssel fehlt noch.");
