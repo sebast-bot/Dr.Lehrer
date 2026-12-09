@@ -138,6 +138,9 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
 <dialog id="dlgParents">
   <h2>Eltern-Übersicht</h2>
   <div id="ov"></div>
+  <h3 style="font:700 15px/1.2 Archivo,sans-serif;color:var(--acc);margin:16px 0 6px">Stimme</h3>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="voiceSel" style="flex:1;min-width:0;font-size:16px;padding:10px 12px;border:0;border-radius:12px;background:var(--card2);color:var(--ink)"></select><button class="sec" id="voiceTry" type="button">Probe hören</button></div>
+  <p id="voiceNote" style="font-size:13px;color:var(--soft);margin:6px 0 0"></p>
   <details><summary>Einrichtung ändern</summary><p>Hier kannst du Name, Klasse und deine Infos zum Kind neu eingeben.</p><button class="sec" id="editSetup" type="button">Einrichtung öffnen</button></details>
   <div class="acts"><button class="pri" id="pOk">Schließen</button></div>
 </dialog>
