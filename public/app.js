@@ -180,7 +180,7 @@ async function ask(text) {
         schluessel: "Der Schlüssel für Dr.Lehrer fehlt oder ist falsch. Das muss einmal in den Einstellungen eingetragen werden.",
         guthaben: "Das Guthaben für Dr.Lehrer ist aufgebraucht. Bitte bei Anthropic aufladen.",
         pause: "Kurze Verschnaufpause, versuch es gleich nochmal.",
-      }[data.fehler] || "Da hat etwas nicht geklappt. Versuch es gleich nochmal.";
+      }[data.fehler] || "Da hat etwas nicht geklappt. Versuch es gleich nochmal. (Fehler: " + (data.fehler || r.status) + (data.detail ? " – " + data.detail : "") + ")";
       log.append(el("div", "wait", msg)); scroll();
       return;
     }
@@ -216,6 +216,18 @@ $("chips").addEventListener("click", (e) => { const b = e.target.closest(".chip"
 // ---------- Sprechen wie bei WhatsApp ----------
 // Gedrückt halten = aufnehmen, loslassen = senden, nach oben ziehen = feststellen, nach links ziehen = abbrechen.
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const UA = navigator.userAgent || "";
+const IS_ANDROID = /Android/i.test(UA);
+const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(UA);
+// Opera (auch Opera GX), Firefox und Brave haben keine funktionierende eingebaute Spracherkennung
+const SR_UNRELIABLE = /OPR\/|Opera|Firefox|FxiOS/i.test(UA) || (navigator.brave !== undefined);
+function srBroken() { try { return localStorage.getItem(KEY + "-srbroken") === "1"; } catch (e) { return false; } }
+function setSrBroken() { try { localStorage.setItem(KEY + "-srbroken", "1"); } catch (e) {} }
+function noMicHint() {
+  if (IS_MOBILE) hint("Hier klappt das Mikro der App leider nicht. Tippe ins Textfeld und nutze das Mikrofon auf deiner Handy-Tastatur.", 10000);
+  else hint("In diesem Browser klappt das Mikro leider nicht. Tipp: Klick ins Textfeld und drück Windows-Taste + H, dann kannst du diktieren. Oder öffne Dr.L in Chrome oder Edge.", 14000);
+  inp.focus();
+}
 const rec = { active: false, locked: false, startY: 0, startX: 0, text: "", interim: "", recog: null, timer: null, t0: 0, cancel: false };
 const MIC_SVG = mic.innerHTML;
 const SEND_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-2-7z"/></svg>';
@@ -231,11 +243,12 @@ function recUI(on) {
   swap();
 }
 function startRec() {
-  if (!SR) { hint("Auf diesem Handy geht das Mikro in der App leider nicht. Tippe ins Textfeld und nutze das Mikrofon auf deiner Tastatur.", 9000); inp.focus(); return false; }
+  if (!SR || SR_UNRELIABLE || srBroken()) { noMicHint(); return false; }
   stopSpeaking();
   rec.active = true; rec.locked = false; rec.cancel = false; rec.text = ""; rec.interim = "";
   const r = new SR(); rec.recog = r;
-  r.lang = "de-DE"; r.continuous = true; r.interimResults = true;
+  r.lang = "de-DE"; r.continuous = !IS_ANDROID; // Android liefert im Dauer-Modus doppelte Wörter
+  rec.restarts = 0; r.interimResults = true;
   r.onresult = (ev) => {
     let fin = "", tmp = "";
     for (let i = ev.resultIndex; i < ev.results.length; i++) { const t = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += t; else tmp += t; }
@@ -244,11 +257,16 @@ function startRec() {
     $("live").textContent = (rec.text + " " + tmp).trim() || "Ich höre zu …";
   };
   r.onerror = (ev) => {
-    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { hint("Bitte erlaube Dr.Lehrer den Zugriff aufs Mikrofon (in den Browser- oder Handy-Einstellungen).", 9000); rec.cancel = true; finishRec(); }
+    // "no-speech" (Stille) und "aborted" sind normal und werden ignoriert
+    if (ev.error === "no-speech" || ev.error === "aborted") return;
+    rec.cancel = true; rec.err = true; finishRec();
+    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") hint("Bitte erlaube Dr.L den Zugriff aufs Mikrofon (im Browser oder in den Handy-Einstellungen) und versuch es nochmal.", 10000);
+    else if (ev.error === "audio-capture") hint("Ich finde kein Mikrofon. Ist eins angeschlossen und frei?", 8000);
+    else { setSrBroken(); noMicHint(); }
   };
   r.onend = () => {
     // Manche Handys beenden die Erkennung nach einer Pause: weitermachen, solange aufgenommen wird
-    if (rec.active && rec.recog === r) { try { r.start(); } catch (e) {} }
+    if (rec.active && rec.recog === r && rec.restarts++ < 40) { try { r.start(); } catch (e) {} }
   };
   try { r.start(); } catch (e) {}
   if (navigator.vibrate) navigator.vibrate(30);
@@ -265,7 +283,8 @@ function finishRec() {
   setTimeout(() => {
     const t = (rec.text + " " + rec.interim).trim();
     if (!rec.cancel && t) ask(t);
-    else if (!rec.cancel && !t) hint("Ich habe nichts verstanden. Halte das Mikro gedrückt und sprich.", 4000);
+    else if (!rec.cancel && !t && Date.now() - rec.t0 > 1200) hint("Ich habe nichts verstanden. Halte das Mikro gedrückt, während du sprichst.", 4000);
+    else if (!rec.cancel && !t) hint("Mikro gedrückt halten, solange du sprichst, dann loslassen.", 4000);
     rec.text = ""; rec.interim = "";
   }, 350);
 }

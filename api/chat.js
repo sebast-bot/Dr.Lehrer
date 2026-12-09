@@ -115,7 +115,8 @@ export default async function handler(req, res) {
   if (process.env.APP_CODE && req.headers["x-app-code"] !== process.env.APP_CODE) {
     return res.status(401).json({ fehler: "code" });
   }
-  const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+  let body = {};
+  try { body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {}); } catch { body = {}; }
   const profil = body.profil && typeof body.profil === "object" ? body.profil : {};
   const verlauf = Array.isArray(body.verlauf) ? body.verlauf : [];
   let messages = verlauf
@@ -146,13 +147,34 @@ export default async function handler(req, res) {
     messages,
   };
 
+  // Fallback-Stufen: erst voll (Websuche + Fallback-Modell), dann ohne Beta-Extras, dann ganz ohne Werkzeuge
+  const stufen = [
+    params,
+    (({ betas, fallbacks, ...rest }) => ({ ...rest, tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 3 }] }))(params),
+    (({ betas, fallbacks, tools, ...rest }) => rest)(params),
+  ];
+  async function run(p) {
+    const call = p.betas ? (x) => client.beta.messages.create(x) : (x) => client.messages.create(x);
+    let resp = await call(p);
+    for (let i = 0; i < 3 && resp.stop_reason === "pause_turn"; i++) {
+      p = { ...p, messages: [...p.messages, { role: "assistant", content: resp.content }] };
+      resp = await call(p);
+    }
+    return resp;
+  }
   try {
     client = client || new Anthropic();
-    let response = await client.beta.messages.create(params);
-    for (let i = 0; i < 3 && response.stop_reason === "pause_turn"; i++) {
-      params.messages = [...params.messages, { role: "assistant", content: response.content }];
-      response = await client.beta.messages.create(params);
+    let response, letzterFehler;
+    for (const p of stufen) {
+      try { response = await run(p); break; }
+      catch (e) {
+        letzterFehler = e;
+        // Nur bei "ungültige Anfrage" die nächste, einfachere Stufe probieren
+        if (!(e instanceof Anthropic.BadRequestError) || /credit|balance|billing/i.test(e.message || "")) throw e;
+        console.error("Stufe fehlgeschlagen:", e.status, e.message);
+      }
     }
+    if (!response) throw letzterFehler;
     if (response.stop_reason === "refusal") {
       return res.status(200).json({ antwort: "Dazu kann ich dir gerade nichts sagen. Lass uns über etwas anderes reden, oder frag deine Eltern dazu.", links: [], tipps: [] });
     }
@@ -186,9 +208,9 @@ export default async function handler(req, res) {
     } else if (error instanceof Anthropic.APIError) {
       console.error("API-Fehler", error.status, error.message);
       const guthaben = /credit|billing|balance/i.test(error.message || "");
-      return res.status(500).json({ fehler: guthaben ? "guthaben" : "api" });
+      return res.status(500).json({ fehler: guthaben ? "guthaben" : "api", detail: String(error.status || "") + " " + String(error.message || "").slice(0, 200) });
     }
     console.error(error);
-    return res.status(500).json({ fehler: "unbekannt" });
+    return res.status(500).json({ fehler: "unbekannt", detail: String(error && error.message || error).slice(0, 200) });
   }
 }
