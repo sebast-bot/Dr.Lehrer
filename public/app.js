@@ -242,7 +242,11 @@ function swap() { const has = inp.value.trim().length > 0; sendBtn.hidden = !has
 inp.addEventListener("input", grow);
 inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) { e.preventDefault(); $("form").requestSubmit(); } });
 $("form").addEventListener("submit", (e) => { e.preventDefault(); const t = inp.value; inp.value = ""; grow(); ask(t); });
-$("chips").addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) ask(b.dataset.q); });
+$("chips").addEventListener("click", (e) => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  if (b.dataset.fill) { inp.value = b.dataset.fill; grow(); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); return; }
+  ask(b.dataset.q);
+});
 
 // ---------- Sprechen wie bei WhatsApp ----------
 // Gedrückt halten = aufnehmen, loslassen = senden, nach oben ziehen = feststellen, nach links ziehen = abbrechen.
