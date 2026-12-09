@@ -7,7 +7,7 @@ export default async function handler(req, res) {
   // Kurzer Selbsttest ohne Zugangscode: /api/tts?test=1 (erzeugt nur ein Wort)
   if (req.method === "GET" && req.query && req.query.test) {
     const t = await elevenlabs(key.trim(), "TX3LPaxmHKxFdv7VOQHJ", "Test");
-    if (t.ok) return res.status(200).json({ ok: true, key: aussehen(key) });
+    if (t.ok) return res.status(200).json({ ok: true, modell: t.modell, key: aussehen(key) });
     return res.status(200).json({ ok: false, status: t.status, detail: await grund(t), key: aussehen(key) });
   }
   if (req.method !== "POST") return res.status(405).end();
@@ -24,12 +24,24 @@ export default async function handler(req, res) {
   res.status(200).send(Buffer.from(await r.arrayBuffer()));
 }
 
-function elevenlabs(key, voice, text) {
-  return fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}`, {
-    method: "POST",
-    headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
-    body: JSON.stringify({ text, model_id: "eleven_multilingual_v2", voice_settings: { stability: 0.45, similarity_boost: 0.8, style: 0.15, use_speaker_boost: true } }),
-  });
+// Erst das ausdrucksstärkste Modell (v3), sonst das bewährte (multilingual v2). Etwas schneller und lebendiger eingestellt.
+const MODELLE = [
+  { model_id: "eleven_v3", voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: 1.06 } },
+  { model_id: "eleven_multilingual_v2", voice_settings: { stability: 0.35, similarity_boost: 0.75, style: 0.35, use_speaker_boost: true, speed: 1.08 } },
+];
+let gutesModell = 0;
+async function elevenlabs(key, voice, text) {
+  let r;
+  for (let i = gutesModell; i < MODELLE.length; i++) {
+    r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}`, {
+      method: "POST",
+      headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
+      body: JSON.stringify({ text, language_code: "de", ...MODELLE[i] }),
+    });
+    if (r.ok) { gutesModell = i; r.modell = MODELLE[i].model_id; return r; }
+    if (r.status !== 400 && r.status !== 422) return r; // Schlüssel- oder Guthabenproblem: nicht weiter probieren
+  }
+  return r;
 }
 // Fehlermeldung von ElevenLabs lesbar machen (ohne den Schlüssel zu zeigen)
 async function grund(r) {
