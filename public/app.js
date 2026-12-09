@@ -19,8 +19,16 @@ let audioEl = null, deVoice = null, unlocked = false;
 function pickVoice() {
   if (!("speechSynthesis" in window)) return;
   const vs = speechSynthesis.getVoices().filter((v) => /^de/i.test(v.lang));
-  const male = /markus|yannick|martin|viktor|conrad|stefan|florian|jonas|helmut|hans|male|männlich|mann|de-de-x-deb|de-de-x-deg/i;
-  deVoice = vs.find((v) => male.test(v.name) || male.test(v.voiceURI)) || vs[0] || null;
+  const score = (v) => {
+    const n = (v.name + " " + v.voiceURI).toLowerCase();
+    let s = 0;
+    if (/natural|neural|online|premium|enhanced|wavenet|network/.test(n)) s += 10; // natürlich klingende Stimmen zuerst
+    if (/conrad|killian|florian|markus|yannick|martin|viktor|stefan|jonas|ralf|bernd|male|männlich|de-de-x-deb|de-de-x-deg/.test(n)) s += 5;
+    if (/katja|amala|seraphina|louisa|anna|petra|helena|hedda|female|weiblich|de-de-x-dea|de-de-x-nfh/.test(n)) s -= 6;
+    if (v.localService === false) s += 1;
+    return s;
+  };
+  deVoice = vs.sort((a, b) => score(b) - score(a))[0] || null;
 }
 if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 function unlockAudio() {
@@ -47,11 +55,11 @@ async function speak(text) {
     } catch (e) {}
   }
   if (!("speechSynthesis" in window)) return;
-  // In Sätze teilen, damit lange Texte nicht abbrechen
-  const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+  // Möglichst am Stück sprechen (flüssiger); nur sehr lange Texte in Absätze teilen
+  const parts = text.length > 600 ? (text.match(/[^.!?]+(?:[.!?]+|$)/g) || [text]).reduce((acc, p) => { if (acc.length && (acc[acc.length - 1] + p).length < 500) acc[acc.length - 1] += p; else acc.push(p); return acc; }, []) : [text];
   for (const p of parts) {
     const u = new SpeechSynthesisUtterance(p.trim());
-    u.lang = "de-DE"; if (deVoice) u.voice = deVoice; u.rate = 1.03; u.pitch = 0.95;
+    u.lang = "de-DE"; if (deVoice) u.voice = deVoice; u.rate = 1; u.pitch = 1;
     speechSynthesis.speak(u);
   }
 }

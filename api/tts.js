@@ -1,6 +1,6 @@
 // Optionale Vorlese-Stimme über ElevenLabs.
 // Nur aktiv, wenn ELEVENLABS_API_KEY gesetzt ist. Sonst nutzt die App die Stimme des Handys.
-// ELEVENLABS_VOICE_ID wählt die Stimme (Standard: eine junge Männerstimme).
+// ELEVENLABS_VOICE_ID wählt die Stimme (Standard: "Liam", junge, klare Männerstimme).
 export default async function handler(req, res) {
   const key = process.env.ELEVENLABS_API_KEY;
   if (!key) return res.status(404).json({ fehler: "aus" });
@@ -9,11 +9,11 @@ export default async function handler(req, res) {
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
   const text = String(body.text || "").slice(0, 2500);
   if (!text.trim()) return res.status(400).end();
-  const voice = process.env.ELEVENLABS_VOICE_ID || "TxGEqnHWrfWFTfGW9XjX";
+  const voice = process.env.ELEVENLABS_VOICE_ID || "TX3LPaxmHKxFdv7VOQHJ";
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}`, {
     method: "POST",
     headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
-    body: JSON.stringify({ text, model_id: "eleven_multilingual_v2" }),
+    body: JSON.stringify({ text, model_id: "eleven_multilingual_v2", voice_settings: { stability: 0.45, similarity_boost: 0.8, style: 0.15, use_speaker_boost: true } }),
   });
   if (!r.ok) return res.status(502).json({ fehler: "tts" });
   res.setHeader("Content-Type", "audio/mpeg");
