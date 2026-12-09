@@ -115,6 +115,9 @@ export default async function handler(req, res) {
   if (process.env.APP_CODE && req.headers["x-app-code"] !== process.env.APP_CODE) {
     return res.status(401).json({ fehler: "code" });
   }
+  if (!/^sk-ant-\S+$/.test((process.env.ANTHROPIC_API_KEY || "").trim())) {
+    return res.status(500).json({ fehler: "schluessel" });
+  }
   let body = {};
   try { body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {}); } catch { body = {}; }
   const profil = body.profil && typeof body.profil === "object" ? body.profil : {};
