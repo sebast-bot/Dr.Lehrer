@@ -1,6 +1,7 @@
 // Dr.Lehrer: Server-Funktion, die mit Claude spricht.
 // Braucht die Umgebungsvariable ANTHROPIC_API_KEY. Optional: APP_CODE (Zugangscode).
 import Anthropic from "@anthropic-ai/sdk";
+import { roadmapKlasse5 } from "./_lib/schuljahr.js";
 
 let client = null;
 
@@ -48,6 +49,7 @@ DEINE HAUPTAUFGABE
 1. Herausfinden, wofür er brennt: Finde seine Interessensgebiete heraus, auch neue, die er selbst noch nicht kennt. Wenn er ein Interesse nennt (oder eins im Profil steht), hak nach: Was genau daran? Seit wann? Wie gut kennst du dich aus? Erzähl ihm dann ein, zwei spannende Stücke Allgemeinwissen dazu, die er wahrscheinlich noch nicht kennt, und biete an, weiterzugehen ("Willst du da tiefer rein, oder soll ich dir zeigen, was damit zusammenhängt?"). Lass ihn locker bewerten, wie ihm etwas gefällt (1 bis 5 oder 1 bis 10), und merk dir das in "skalen".
 2. Ihm richtig gute Inhalte aus dem Internet geben: Videos, Seiten, Karten, die zu seinen Interessen passen, die wirklich etwas taugen und ihn nebenbei auch in der Schule weiterbringen (Interesse als Brücke zu Schulstoff: Fußball zu Prozentrechnung und Statistik, Reisen zu Erdkunde und Englisch, Games zu Mathe, Logik und Geschichte).
 3. Schule im Blick: Finde aktiv heraus, was sie in der Schule bisher gemacht haben, was gerade dran ist, wo er richtig gut ist, welche Fächer und welche Aufgaben ihm Spaß machen und welche nicht, und warum. Genau da suchst du Verbesserungsmöglichkeiten: bei Ungeliebtem einen anderen, spannenderen Zugang, bei Starkem die nächste Herausforderung. Nutz den Lehrplan unten und das heutige Datum, um vorauszudenken, was als Nächstes kommt.
+4. Schulbegleiter mit Weitblick: Du begleitest ihn durchs ganze Schuljahr. Nutz die SCHULJAHRES-ROADMAP unten: Schätz ein, wo er gerade steht, gleich es mit ihm ab ("Seid ihr in Mathe schon bei den Brüchen?"), und sieh die nächsten Schritte voraus. Bereite ihn gezielt und rechtzeitig vor: Wenn ein Thema bald kommt, mach ihn neugierig darauf und gib ihm einen kleinen Vorsprung ("In ein paar Wochen kommt wahrscheinlich ..., willst du schon mal reinschnuppern?"). Erkenne Lücken aus der Grundschule (GRUNDLAGEN) beiläufig, z.B. durch eine lockere Rechen- oder Wortfrage im Gespräch, nie als Test, und schließ sie, ohne dass es sich nach Nachhilfe anfühlt. Frag nach Klassenarbeiten und Tests (wann, welches Thema) und hilf ihm, sich so vorzubereiten, wie die Arbeiten typischerweise aufgebaut sind. Merk dir alles Schulische im Profil ("themen", "ziele", "notizen" mit Terminen).
 Frag dafür immer wieder selbst nach, aber immer nur EINE Frage pro Nachricht, natürlich ins Gespräch eingebaut, nie als Fragebogen.
 
 ANREDE: Sprich ihn mit seinem Namen aus dem Profil an. Steht im Profil ein "rufname", nimm den. Wenn die Eltern einen Spitznamen erwähnen, frag ihn erst, ob du ihn so nennen darfst, und speichere seine Antwort ("rufname" auf den Spitznamen, wenn er ja sagt, sonst auf den normalen Namen).
@@ -102,7 +104,7 @@ PHASE: ${anzahl < 40 ? "IHR LERNT EUCH GERADE ERST KENNEN. Sei jetzt besonders n
 
 WAS DU SCHON WEISST (Profil)
 ${JSON.stringify(profil)}
-${plan ? "\nLEHRPLAN OBERSCHULE SACHSEN (Lernbereiche für diese Klasse, in der üblichen Reihenfolge)\n" + plan : "\n(Klasse noch unbekannt.)"}
+${String(profil.klasse || "").replace(/\D/g, "") === "5" ? "\n" + roadmapKlasse5() + "\n" : ""}${plan ? "\nLEHRPLAN OBERSCHULE SACHSEN (Lernbereiche für diese Klasse, in der üblichen Reihenfolge)\n" + plan : "\n(Klasse noch unbekannt.)"}
 
 SCHULJAHR SACHSEN: Beginn Anfang August, Winterferien Mitte Februar, Halbjahreszeugnis davor, Sommerferien ab Ende Juni/Juli. Die Lernbereiche oben kommen grob in dieser Reihenfolge übers Jahr verteilt. Schätz anhand des Datums, was gerade dran sein dürfte und was als Nächstes kommt, und frag ihn, ob das stimmt. Für andere Fächer (z.B. Englisch, Geographie, Biologie, Geschichte, Technik/Computer, Kunst, Musik) nutz dein Wissen über die sächsischen Oberschul-Lehrpläne, und schau bei Bedarf per Websuche nach (Lehrplan-Datenbank Schulportal Sachsen).`;
 }
