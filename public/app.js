@@ -79,7 +79,7 @@ function addDr(text, vorlesen) {
   if (vorlesen) speak(text);
 }
 function addTips(tips) {
-  for (const t of (tips || []).slice(0, 1)) {
+  for (const t of (tips || []).slice(0, 2)) {
     if (!t || !t.richtig) continue;
     const d = el("div", "tip");
     d.append(document.createTextNode("Wort-Tipp: ")); d.append(el("b", "", t.richtig));
@@ -188,7 +188,7 @@ function showSetup() {
 }
 
 // ---------- Senden ----------
-async function ask(text) {
+async function ask(text, gesprochen) {
   text = (text || "").trim();
   if (busy || !text) return;
   busy = true; sendBtn.disabled = true;
@@ -200,7 +200,7 @@ async function ask(text) {
     const r = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-app-code": state.code || "" },
-      body: JSON.stringify({ profil: state.profil, verlauf: state.verlauf.slice(-30) }),
+      body: JSON.stringify({ profil: state.profil, verlauf: state.verlauf.slice(-30), gesprochen: !!gesprochen }),
     });
     const data = await r.json().catch(() => ({}));
     w.remove();
@@ -316,7 +316,7 @@ function finishRecAudio() {
       const r = await fetch("/api/stt", { method: "POST", headers: { "Content-Type": blob.type, "x-app-code": state.code || "" }, body: blob });
       const d = await r.json().catch(() => ({}));
       $("hint").hidden = true;
-      if (r.ok) { if (d.text) ask(d.text); else hint("Ich habe nichts verstanden. Sprich etwas näher am Handy.", 4000); return; }
+      if (r.ok) { if (d.text) ask(d.text, true); else hint("Ich habe nichts verstanden. Sprich etwas näher am Handy.", 4000); return; }
       sttOff = true; // nächstes Mal die Erkennung des Geräts nehmen
       hint("Die Spracherkennung hat gerade nicht geklappt (" + (d.status || r.status) + "). Versuch es nochmal.", 8000);
     } catch (e) { hint("Keine Verbindung. Bist du online?", 5000); }
@@ -365,7 +365,7 @@ function finishRec() {
   // kurz warten, damit die letzten Worte noch ankommen
   setTimeout(() => {
     const t = (rec.text + " " + rec.interim).trim();
-    if (!rec.cancel && t) ask(t);
+    if (!rec.cancel && t) ask(t, true);
     else if (!rec.cancel && !t && Date.now() - rec.t0 > 1200) hint("Ich habe nichts verstanden. Halte das Mikro gedrückt, während du sprichst.", 4000);
     else if (!rec.cancel && !t) hint("Mikro gedrückt halten, solange du sprichst, dann loslassen.", 4000);
     rec.text = ""; rec.interim = "";
