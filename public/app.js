@@ -326,7 +326,9 @@ function finishRecAudio() {
   };
   if (mr && mr.state !== "inactive") { mr.onstop = done; try { mr.stop(); } catch (e) { done(); } } else done();
 }
+const IS_MIBROWSER = /MiuiBrowser|XiaoMi\/Mint|HeyTapBrowser|SamsungBrowser\/[0-9]/i.test(UA) && !/SamsungBrowser/i.test(UA) || /MiuiBrowser/i.test(UA);
 function startRec() {
+  if (IS_MIBROWSER) { hint("Im Xiaomi-Browser klappt das Mikro oft nicht. Öffne Dr.L bitte in Chrome: Link kopieren, Chrome öffnen, oben einfügen. Tipp: In Chrome über die drei Punkte „Zum Startbildschirm hinzufügen“, dann hast du Dr.L wie eine App.", 16000); }
   if (status.stimme && CAN_RECORD && !sttOff) return startRecAudio();
   if (status.stimme && !CAN_RECORD) { hint("In diesem Fenster kann ich nicht aufnehmen. Wenn du Dr.L aus WhatsApp geöffnet hast: oben rechts auf die drei Punkte und „In Chrome öffnen“ bzw. „In Safari öffnen“. Oder ins Textfeld tippen und das Mikro der Tastatur nutzen.", 15000); return false; }
   if (!SR || SR_UNRELIABLE || srBroken()) { noMicHint(); return false; }
