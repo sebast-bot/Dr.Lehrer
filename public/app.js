@@ -39,53 +39,49 @@ document.addEventListener("pointerdown", unlockAudio, { once: false, capture: tr
 let lastVoice = "";
 function voiceInfo(t) { lastVoice = t; const n = document.getElementById("voiceNote"); if (n && document.getElementById("dlgParents").open) n.textContent = "Gerade aktiv: " + t; }
 function stopSpeaking() {
-  speakId++;
+  speakId++; queue = [];
   try { if (audioEl) audioEl.pause(); } catch (e) {}
   try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) {}
 }
-async function speak(text) {
-  stopSpeaking();
-  if (status.stimme) {
-    try {
-      // Schneller Start: ersten Satz sofort holen und abspielen, den Rest parallel laden
-      const id = ++speakId;
-      const satz = text.match(/^.{40,}?[.!?](\s|$)/s);
-      const teile = satz && text.length - satz[0].length > 40 ? [satz[0].trim(), text.slice(satz[0].length).trim()] : [text];
-      const hol = (t) => fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": state.code || "" }, body: JSON.stringify({ text: t, voice: state.stimme === "f" ? "f" : "m" }) });
-      const anfragen = teile.map(hol);
-      const r = await anfragen[0];
-      if (r.ok) {
-        audioEl = audioEl || new Audio();
-        const spiel = async (resp) => { audioEl.src = URL.createObjectURL(await resp.blob()); await audioEl.play(); };
-        try {
-          await spiel(r);
-          voiceInfo("ElevenLabs (" + (state.stimme === "f" ? "Jessica" : "Liam") + ")");
-          if (anfragen[1]) {
-            const r2 = await anfragen[1];
-            if (r2.ok && id === speakId) {
-              const blob2 = await r2.blob();
-              const weiter = () => { if (id === speakId) { audioEl.src = URL.createObjectURL(blob2); audioEl.play().catch(() => {}); } };
-              if (audioEl.ended) weiter(); else audioEl.addEventListener("ended", weiter, { once: true });
-            }
-          }
-          return;
-        }
-        catch (e) { voiceInfo("Handy-Stimme, weil das Abspielen blockiert wurde: " + (e && e.name || e)); }
-      } else {
-        const d = await r.json().catch(() => ({}));
-        voiceInfo("Handy-Stimme, weil ElevenLabs nicht antwortet (" + (d.status || r.status) + (d.detail ? ": " + d.detail : "") + ")");
+// Vorlese-Warteschlange: Textstücke werden sofort bei ElevenLabs geholt und der Reihe nach abgespielt.
+let queue = [], playing = false;
+function ttsHol(t) {
+  return fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": state.code || "" }, body: JSON.stringify({ text: t, voice: state.stimme === "f" ? "f" : "m" }) })
+    .then(async (r) => { if (r.ok) return URL.createObjectURL(await r.blob()); const d = await r.json().catch(() => ({})); throw new Error((d.status || r.status) + (d.detail ? ": " + d.detail : "")); });
+}
+async function abspielen(id) {
+  if (playing) return; playing = true;
+  try {
+    while (queue.length && id === speakId) {
+      const job = queue.shift();
+      let url;
+      try { url = await job.p; } catch (e) {
+        voiceInfo("ElevenLabs antwortet nicht (" + e.message + ")");
+        hint(/quota|credit|limit/i.test(e.message) ? "Vorlesen geht gerade nicht: Das Stimmen-Guthaben bei ElevenLabs ist für diesen Monat aufgebraucht." : "Vorlesen klappt gerade nicht (" + e.message.slice(0, 120) + ").", 9000);
+        continue;
       }
-    } catch (e) { voiceInfo("Handy-Stimme, keine Verbindung zu ElevenLabs"); }
-  } else voiceInfo("Handy-Stimme (ElevenLabs-Schlüssel fehlt)");
+      if (id !== speakId) break;
+      audioEl = audioEl || new Audio();
+      audioEl.src = url;
+      try { await audioEl.play(); voiceInfo("ElevenLabs (" + (state.stimme === "f" ? "Jessica" : "Liam") + ")"); }
+      catch (e) { voiceInfo("Abspielen blockiert: " + (e && e.name || e)); break; }
+      await new Promise((ok) => { audioEl.onended = ok; audioEl.onpause = () => { if (id !== speakId) ok(); }; });
+    }
+  } finally { playing = false; if (queue.length && id !== speakId) abspielen(speakId); }
+}
+function sprichDazu(text) { // Stück an die laufende Ausgabe anhängen
+  text = (text || "").trim(); if (!text) return;
+  if (status.stimme) { queue.push({ p: ttsHol(text) }); abspielen(speakId); return; }
+  geraetStimme(text);
+}
+function speak(text) { stopSpeaking(); sprichDazu(text); }
+function geraetStimme(text) {
   if (!("speechSynthesis" in window)) return;
-  // Möglichst am Stück sprechen (flüssiger); nur sehr lange Texte in Absätze teilen
-  const parts = text.length > 600 ? (text.match(/[^.!?]+(?:[.!?]+|$)/g) || [text]).reduce((acc, p) => { if (acc.length && (acc[acc.length - 1] + p).length < 500) acc[acc.length - 1] += p; else acc.push(p); return acc; }, []) : [text];
-  for (const p of parts) {
-    const u = new SpeechSynthesisUtterance(p.trim());
-    const v = state.stimme === "f" ? (deVoiceF || deVoice) : deVoice;
-    u.lang = "de-DE"; if (v) u.voice = v; u.rate = 1; u.pitch = 1;
-    speechSynthesis.speak(u);
-  }
+  voiceInfo("Handy-Stimme (ElevenLabs-Schlüssel fehlt)");
+  const u = new SpeechSynthesisUtterance(text);
+  const v = state.stimme === "f" ? (deVoiceF || deVoice) : deVoice;
+  u.lang = "de-DE"; if (v) u.voice = v;
+  speechSynthesis.speak(u);
 }
 
 // ---------- Nachrichten anzeigen ----------
@@ -207,6 +203,18 @@ function showSetup() {
 }
 
 // ---------- Senden ----------
+// Teilantwort aus dem noch unfertigen JSON herauslesen ("antwort": "...)
+function teilAntwort(raw) {
+  const m = raw.match(/"antwort"\s*:\s*"/); if (!m) return "";
+  let out = "", i = m.index + m[0].length;
+  for (; i < raw.length; i++) {
+    const c = raw[i];
+    if (c === "\\") { const n = raw[i + 1]; if (n === undefined) break; out += n === "n" ? "\n" : n === "t" ? " " : n === "u" ? "" : n; i++; continue; }
+    if (c === '"') break;
+    out += c;
+  }
+  return out;
+}
 async function ask(text, gesprochen) {
   text = (text || "").trim();
   if (busy || !text) return;
@@ -214,27 +222,62 @@ async function ask(text, gesprochen) {
   stopSpeaking();
   addMe(text);
   state.verlauf.push({ role: "user", content: text });
-  const w = el("div", "wait", "Dr.Lehrer denkt nach …"); log.append(w); scroll();
+  const w = el("div", "wait", "Dr.L denkt nach …"); log.append(w); scroll();
+  const vorlesen = $("auto").checked;
+  let live = null, gesprochenBis = 0;
   try {
     const r = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-app-code": state.code || "" },
-      body: JSON.stringify({ profil: state.profil, verlauf: state.verlauf.slice(-30), gesprochen: !!gesprochen }),
+      body: JSON.stringify({ profil: state.profil, verlauf: state.verlauf.slice(-30), gesprochen: !!gesprochen, stream: true }),
     });
-    const data = await r.json().catch(() => ({}));
-    w.remove();
-    if (!r.ok) {
+    let data = {};
+    if (r.ok && r.body && /ndjson/.test(r.headers.get("content-type") || "")) {
+      const reader = r.body.getReader(), dec = new TextDecoder();
+      let rest = "", raw = "";
+      for (;;) {
+        const { value, done } = await reader.read(); if (done) break;
+        rest += dec.decode(value, { stream: true });
+        let nl;
+        while ((nl = rest.indexOf("\n")) >= 0) {
+          const line = rest.slice(0, nl); rest = rest.slice(nl + 1);
+          if (!line.trim()) continue;
+          let ev; try { ev = JSON.parse(line); } catch { continue; }
+          if (ev.reset) { raw = ""; }
+          else if (ev.d) {
+            raw += ev.d;
+            const teil = teilAntwort(raw);
+            if (teil) {
+              if (!live) { w.remove(); live = el("div", "msg dr"); log.append(live); }
+              live.textContent = teil; scroll();
+              // Vorlesen satzweise starten, sobald ein Satz fertig ist
+              if (vorlesen) {
+                const offen = teil.slice(gesprochenBis);
+                const m = offen.match(/^[\s\S]{30,}?[.!?:](?=\s)/);
+                if (m) { sprichDazu(m[0]); gesprochenBis += m[0].length; }
+              }
+            }
+          } else if (ev.fertig) data = ev.fertig;
+          else if (ev.fehler) data = ev;
+        }
+      }
+    } else {
+      data = await r.json().catch(() => ({}));
+      if (!r.ok && !data.fehler) data.fehler = r.status;
+    }
+    w.remove(); if (live) live.remove();
+    if (data.fehler || !data.antwort) {
       state.verlauf.pop();
       const msg = {
         code: "Der Zugangscode stimmt nicht. Öffne unten die Eltern-Übersicht und dann die Einrichtung.",
-        schluessel: "Der Schlüssel für Dr.Lehrer fehlt oder ist falsch. Das muss einmal in den Einstellungen eingetragen werden.",
-        guthaben: "Das Guthaben für Dr.Lehrer ist aufgebraucht. Bitte bei Anthropic aufladen.",
+        schluessel: "Der Schlüssel für Dr.L fehlt oder ist falsch. Das muss einmal in den Einstellungen eingetragen werden.",
+        guthaben: "Das Guthaben für Dr.L ist aufgebraucht. Bitte bei Anthropic aufladen.",
         pause: "Kurze Verschnaufpause, versuch es gleich nochmal.",
-      }[data.fehler] || "Da hat etwas nicht geklappt. Versuch es gleich nochmal. (Fehler: " + (data.fehler || r.status) + (data.detail ? " – " + data.detail : "") + ")";
+      }[data.fehler] || "Da hat etwas nicht geklappt. Versuch es gleich nochmal. (Fehler: " + (data.fehler || "leer") + (data.detail ? " – " + data.detail : "") + ")";
       log.append(el("div", "wait", msg)); scroll();
       return;
     }
-    const antwort = data.antwort || "Hm, sag das bitte nochmal.";
+    const antwort = data.antwort;
     state.verlauf.push({ role: "assistant", content: antwort });
     if (data.profil && typeof data.profil === "object") {
       state.profil = { ...data.profil, name: state.profil.name, elterninfo: state.profil.elterninfo, region: data.profil.region || state.profil.region };
@@ -246,11 +289,12 @@ async function ask(text, gesprochen) {
     }
     state.verlauf = state.verlauf.slice(-80);
     addTips(data.tipps);
-    addDr(antwort, $("auto").checked);
+    addDr(antwort, false);
+    if (vorlesen) { if (gesprochenBis) sprichDazu(antwort.slice(gesprochenBis)); else speak(antwort); }
     addLinks(data.links);
     renderWho(); save();
   } catch (e) {
-    w.remove(); state.verlauf.pop();
+    w.remove(); if (live) live.remove(); state.verlauf.pop();
     log.append(el("div", "wait", "Keine Verbindung. Bist du online?")); scroll();
   } finally { busy = false; sendBtn.disabled = false; }
 }

@@ -27,20 +27,21 @@ export default async function handler(req, res) {
 // Erst das ausdrucksstärkste Modell (v3), sonst das bewährte (multilingual v2). Etwas schneller und lebendiger eingestellt.
 const MODELLE = [
   // Flash: startet am schnellsten (ca. 0,1 s Modellzeit), klingt trotzdem natürlich
-  { model_id: "eleven_flash_v2_5", voice_settings: { stability: 0.4, similarity_boost: 0.75, style: 0, use_speaker_boost: true, speed: 1.06 } },
+  { model_id: "eleven_flash_v2_5", language_code: "de", voice_settings: { stability: 0.4, similarity_boost: 0.75, style: 0, use_speaker_boost: true, speed: 1.06 } },
   { model_id: "eleven_multilingual_v2", voice_settings: { stability: 0.35, similarity_boost: 0.75, style: 0.35, use_speaker_boost: true, speed: 1.08 } },
+  { model_id: "eleven_v3", language_code: "de", voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: 1.06 } },
 ];
 let gutesModell = 0;
 async function elevenlabs(key, voice, text, schnell) {
   let r;
   for (let i = gutesModell; i < MODELLE.length; i++) {
-    r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?optimize_streaming_latency=${schnell ? 2 : 0}&output_format=mp3_44100_64`, {
+    r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}`, {
       method: "POST",
       headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
-      body: JSON.stringify({ text, language_code: "de", ...MODELLE[i] }),
+      body: JSON.stringify({ text, ...MODELLE[i] }),
     });
     if (r.ok) { gutesModell = i; r.modell = MODELLE[i].model_id; return r; }
-    if (r.status !== 400 && r.status !== 422) return r; // Schlüssel- oder Guthabenproblem: nicht weiter probieren
+    if (![400, 404, 422].includes(r.status)) return r; // Schlüssel- oder Guthabenproblem: nicht weiter probieren
   }
   return r;
 }

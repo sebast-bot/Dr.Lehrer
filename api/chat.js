@@ -196,15 +196,35 @@ export default async function handler(req, res) {
     (({ betas, fallbacks, speed, ...rest }) => ({ ...rest, tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 2 }] }))(params),
     (({ betas, fallbacks, tools, speed, ...rest }) => rest)(params),
   ];
+  // Streamen: Textstücke gehen sofort als NDJSON-Zeilen an die App ({"d": ...}), am Ende {"fertig": {...}}
+  const stream = body.stream === true;
+  let gestartet = false;
+  const schreib = (obj) => {
+    if (!gestartet) { gestartet = true; res.statusCode = 200; res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8"); res.setHeader("Cache-Control", "no-store"); res.setHeader("X-Accel-Buffering", "no"); }
+    res.write(JSON.stringify(obj) + "\n");
+  };
   async function run(p) {
-    const call = p.betas ? (x) => client.beta.messages.create(x) : (x) => client.messages.create(x);
-    let resp = await call(p);
-    for (let i = 0; i < 3 && resp.stop_reason === "pause_turn"; i++) {
+    const api = p.betas ? client.beta.messages : client.messages;
+    let resp;
+    for (let i = 0; i < 4; i++) {
+      if (stream) {
+        const st = api.stream(p);
+        for await (const ev of st) {
+          if (ev.type === "content_block_start" && ev.content_block && ev.content_block.type === "web_search_tool_result") schreib({ reset: true });
+          else if (ev.type === "content_block_delta" && ev.delta && ev.delta.type === "text_delta") schreib({ d: ev.delta.text });
+        }
+        resp = await st.finalMessage();
+      } else resp = await api.create(p);
+      if (resp.stop_reason !== "pause_turn") break;
       p = { ...p, messages: [...p.messages, { role: "assistant", content: resp.content }] };
-      resp = await call(p);
     }
     return resp;
   }
+  const antworte = (status, obj) => {
+    if (stream && gestartet) { res.write(JSON.stringify(status === 200 ? { fertig: obj } : obj) + "\n"); return res.end(); }
+    if (stream && status === 200) { schreib({ fertig: obj }); return res.end(); }
+    return res.status(status).json(obj);
+  };
   try {
     client = client || new Anthropic();
     let response, letzterFehler;
@@ -212,7 +232,7 @@ export default async function handler(req, res) {
       try { response = await run(p); break; }
       catch (e) {
         letzterFehler = e;
-        // Nur bei "ungültige Anfrage" die nächste, einfachere Stufe probieren
+        if (gestartet) throw e; // schon Text geschickt: nicht neu anfangen
         // Schnellmodus ausgelastet (429) oder nicht erlaubt: normal weitermachen
         const schnell = p.speed && (e instanceof Anthropic.RateLimitError || e instanceof Anthropic.BadRequestError || e instanceof Anthropic.PermissionDeniedError);
         if (!schnell && (!(e instanceof Anthropic.BadRequestError) || /credit|balance|billing/i.test(e.message || ""))) throw e;
@@ -221,7 +241,7 @@ export default async function handler(req, res) {
     }
     if (!response) throw letzterFehler;
     if (response.stop_reason === "refusal") {
-      return res.status(200).json({ antwort: "Dazu kann ich dir gerade nichts sagen. Lass uns über etwas anderes reden, oder frag deine Eltern dazu.", links: [], tipps: [] });
+      return antworte(200, { antwort: "Dazu kann ich dir gerade nichts sagen. Lass uns über etwas anderes reden, oder frag deine Eltern dazu.", links: [], tipps: [] });
     }
     // Text nach dem letzten Suchergebnis einsammeln; echte URLs aus der Suche merken
     const erlaubteUrls = new Set();
@@ -236,27 +256,29 @@ export default async function handler(req, res) {
     const allText = response.content.filter((b) => b.type === "text").map((b) => b.text).join("");
     const r = parseJson(text) || parseJson(allText);
     if (!r || typeof r.antwort !== "string") {
-      return res.status(200).json({ antwort: (allText || "Hm, da ist was schiefgelaufen. Sag's bitte nochmal.").trim(), links: [], tipps: [] });
+      return antworte(200, { antwort: (allText || "Hm, da ist was schiefgelaufen. Sag's bitte nochmal.").trim(), links: [], tipps: [] });
     }
-    await merke({ zeit: new Date().toISOString(), thema: typeof r.thema === "string" ? r.thema.slice(0, 60) : "", gesprochen: body.gesprochen === true, frage: messages[messages.length - 1].content.slice(0, 1500), antwort: r.antwort.trim().slice(0, 2500) }, r.profil && typeof r.profil === "object" ? r.profil : null);
-    return res.status(200).json({
+    const ergebnis = {
       antwort: r.antwort.trim(),
       thema: typeof r.thema === "string" ? r.thema.slice(0, 60) : "",
       tipps: Array.isArray(r.tipps) ? r.tipps.slice(0, 2) : [],
       links: cleanLinks(r.links, erlaubteUrls),
       profil: r.profil && typeof r.profil === "object" ? r.profil : null,
-    });
+    };
+    const gemerkt = merke({ zeit: new Date().toISOString(), thema: ergebnis.thema, gesprochen: body.gesprochen === true, frage: messages[messages.length - 1].content.slice(0, 1500), antwort: ergebnis.antwort.slice(0, 2500) }, ergebnis.profil);
+    await gemerkt;
+    return antworte(200, ergebnis);
   } catch (error) {
     if (error instanceof Anthropic.AuthenticationError) {
-      return res.status(500).json({ fehler: "schluessel" });
+      return antworte(500, { fehler: "schluessel" });
     } else if (error instanceof Anthropic.RateLimitError) {
-      return res.status(429).json({ fehler: "pause" });
+      return antworte(429, { fehler: "pause" });
     } else if (error instanceof Anthropic.APIError) {
       console.error("API-Fehler", error.status, error.message);
       const guthaben = /credit|billing|balance/i.test(error.message || "");
-      return res.status(500).json({ fehler: guthaben ? "guthaben" : "api", detail: String(error.status || "") + " " + String(error.message || "").slice(0, 200) });
+      return antworte(500, { fehler: guthaben ? "guthaben" : "api", detail: String(error.status || "") + " " + String(error.message || "").slice(0, 200) });
     }
     console.error(error);
-    return res.status(500).json({ fehler: "unbekannt", detail: String(error && error.message || error).slice(0, 200) });
+    return antworte(500, { fehler: "unbekannt", detail: String(error && error.message || error).slice(0, 200) });
   }
 }
