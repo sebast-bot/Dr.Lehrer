@@ -44,10 +44,10 @@ function stopSpeaking() {
   try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) {}
 }
 // Vorlese-Warteschlange: Textstücke werden sofort bei ElevenLabs geholt und der Reihe nach abgespielt.
-let queue = [], playing = false;
+let queue = [], playing = false, ttsQuelle = "";
 function ttsHol(t) {
   return fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": state.code || "" }, body: JSON.stringify({ text: t, voice: state.stimme === "f" ? "f" : "m" }) })
-    .then(async (r) => { if (r.ok) return URL.createObjectURL(await r.blob()); const d = await r.json().catch(() => ({})); throw new Error((d.status || r.status) + (d.detail ? ": " + d.detail : "")); });
+    .then(async (r) => { if (r.ok) { ttsQuelle = r.headers.get("X-Stimme") || ttsQuelle; return URL.createObjectURL(await r.blob()); } const d = await r.json().catch(() => ({})); throw new Error((d.status || r.status) + (d.detail ? ": " + d.detail : "")); });
 }
 async function abspielen(id) {
   if (playing) return; playing = true;
@@ -56,14 +56,14 @@ async function abspielen(id) {
       const job = queue.shift();
       let url;
       try { url = await job.p; } catch (e) {
-        voiceInfo("ElevenLabs antwortet nicht (" + e.message + ")");
-        hint(/quota|credit|limit/i.test(e.message) ? "Vorlesen geht gerade nicht: Das Stimmen-Guthaben bei ElevenLabs ist für diesen Monat aufgebraucht." : "Vorlesen klappt gerade nicht (" + e.message.slice(0, 120) + ").", 9000);
+        voiceInfo("Stimme antwortet nicht (" + e.message + ")");
+        hint(/quota|credit|limit/i.test(e.message) ? "Vorlesen geht gerade nicht: Das Stimmen-Guthaben ist für diesen Monat aufgebraucht." : "Vorlesen klappt gerade nicht (" + e.message.slice(0, 120) + ").", 9000);
         continue;
       }
       if (id !== speakId) break;
       audioEl = audioEl || new Audio();
       audioEl.src = url;
-      try { await audioEl.play(); voiceInfo("ElevenLabs (" + (state.stimme === "f" ? "Jessica" : "Liam") + ")"); }
+      try { await audioEl.play(); voiceInfo((ttsQuelle === "azure" ? "Microsoft (" + (state.stimme === "f" ? "Seraphina" : "Florian") : "ElevenLabs (" + (state.stimme === "f" ? "Jessica" : "Liam")) + ")"); }
       catch (e) { voiceInfo("Abspielen blockiert: " + (e && e.name || e)); break; }
       await new Promise((ok) => { audioEl.onended = ok; audioEl.onpause = () => { if (id !== speakId) ok(); }; });
     }
@@ -392,8 +392,8 @@ function finishRecAudio() {
 const IS_MIBROWSER = /MiuiBrowser|XiaoMi\/Mint|HeyTapBrowser|SamsungBrowser\/[0-9]/i.test(UA) && !/SamsungBrowser/i.test(UA) || /MiuiBrowser/i.test(UA);
 function startRec() {
   if (IS_MIBROWSER) { hint("Im Xiaomi-Browser klappt das Mikro oft nicht. Öffne Dr.L bitte in Chrome: Link kopieren, Chrome öffnen, oben einfügen. Tipp: In Chrome über die drei Punkte „Zum Startbildschirm hinzufügen“, dann hast du Dr.L wie eine App.", 16000); }
-  if (status.stimme && CAN_RECORD && !sttOff) return startRecAudio();
-  if (status.stimme && !CAN_RECORD) { hint("In diesem Fenster kann ich nicht aufnehmen. Wenn du Dr.L aus WhatsApp geöffnet hast: oben rechts auf die drei Punkte und „In Chrome öffnen“ bzw. „In Safari öffnen“. Oder ins Textfeld tippen und das Mikro der Tastatur nutzen.", 15000); return false; }
+  if (status.stt && CAN_RECORD && !sttOff) return startRecAudio();
+  if (status.stt && !CAN_RECORD) { hint("In diesem Fenster kann ich nicht aufnehmen. Wenn du Dr.L aus WhatsApp geöffnet hast: oben rechts auf die drei Punkte und „In Chrome öffnen“ bzw. „In Safari öffnen“. Oder ins Textfeld tippen und das Mikro der Tastatur nutzen.", 15000); return false; }
   if (!SR || SR_UNRELIABLE || srBroken()) { noMicHint(); return false; }
   stopSpeaking();
   rec.active = true; rec.locked = false; rec.cancel = false; rec.text = ""; rec.interim = "";

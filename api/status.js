@@ -1,4 +1,5 @@
-// Sagt der App, ob ein Zugangscode nötig ist und ob die besondere Stimme aktiv ist.
+// Sagt der App, ob ein Zugangscode nötig ist, ob die gute Stimme aktiv ist und ob die Spracherkennung über ElevenLabs läuft.
 export default function handler(req, res) {
-  res.status(200).json({ code: Boolean(process.env.APP_CODE), stimme: Boolean(process.env.ELEVENLABS_API_KEY), bereit: /^sk-ant-\S+$/.test((process.env.ANTHROPIC_API_KEY || "").trim()) });
+  const azure = Boolean(process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION);
+  res.status(200).json({ code: Boolean(process.env.APP_CODE), stimme: azure || Boolean(process.env.ELEVENLABS_API_KEY), stt: Boolean(process.env.ELEVENLABS_API_KEY), bereit: /^sk-ant-\S+$/.test((process.env.ANTHROPIC_API_KEY || "").trim()) });
 }
