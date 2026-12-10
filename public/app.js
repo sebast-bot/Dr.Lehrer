@@ -17,6 +17,7 @@ function hint(t, ms) { const h = $("hint"); h.textContent = t; h.hidden = false;
 // ---------- Vorlesen ----------
 let audioEl = null, deVoice = null, unlocked = false;
 let deVoiceF = null;
+let speakId = 0;
 function pickVoice() {
   if (!("speechSynthesis" in window)) return;
   const vs = speechSynthesis.getVoices().filter((v) => /^de/i.test(v.lang));
@@ -38,6 +39,7 @@ document.addEventListener("pointerdown", unlockAudio, { once: false, capture: tr
 let lastVoice = "";
 function voiceInfo(t) { lastVoice = t; const n = document.getElementById("voiceNote"); if (n && document.getElementById("dlgParents").open) n.textContent = "Gerade aktiv: " + t; }
 function stopSpeaking() {
+  speakId++;
   try { if (audioEl) audioEl.pause(); } catch (e) {}
   try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) {}
 }
@@ -45,12 +47,29 @@ async function speak(text) {
   stopSpeaking();
   if (status.stimme) {
     try {
-      const r = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": state.code || "" }, body: JSON.stringify({ text, voice: state.stimme === "f" ? "f" : "m" }) });
+      // Schneller Start: ersten Satz sofort holen und abspielen, den Rest parallel laden
+      const id = ++speakId;
+      const satz = text.match(/^.{40,}?[.!?](\s|$)/s);
+      const teile = satz && text.length - satz[0].length > 40 ? [satz[0].trim(), text.slice(satz[0].length).trim()] : [text];
+      const hol = (t) => fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": state.code || "" }, body: JSON.stringify({ text: t, voice: state.stimme === "f" ? "f" : "m" }) });
+      const anfragen = teile.map(hol);
+      const r = await anfragen[0];
       if (r.ok) {
-        const url = URL.createObjectURL(await r.blob());
         audioEl = audioEl || new Audio();
-        audioEl.src = url;
-        try { await audioEl.play(); voiceInfo("ElevenLabs (" + (state.stimme === "f" ? "Jessica" : "Liam") + ")"); return; }
+        const spiel = async (resp) => { audioEl.src = URL.createObjectURL(await resp.blob()); await audioEl.play(); };
+        try {
+          await spiel(r);
+          voiceInfo("ElevenLabs (" + (state.stimme === "f" ? "Jessica" : "Liam") + ")");
+          if (anfragen[1]) {
+            const r2 = await anfragen[1];
+            if (r2.ok && id === speakId) {
+              const blob2 = await r2.blob();
+              const weiter = () => { if (id === speakId) { audioEl.src = URL.createObjectURL(blob2); audioEl.play().catch(() => {}); } };
+              if (audioEl.ended) weiter(); else audioEl.addEventListener("ended", weiter, { once: true });
+            }
+          }
+          return;
+        }
         catch (e) { voiceInfo("Handy-Stimme, weil das Abspielen blockiert wurde: " + (e && e.name || e)); }
       } else {
         const d = await r.json().catch(() => ({}));

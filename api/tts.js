@@ -18,7 +18,7 @@ export default async function handler(req, res) {
   // Zwei Stimmen: männlich (Liam) und weiblich (Jessica)
   const ERLAUBT = ["TX3LPaxmHKxFdv7VOQHJ", "cgSgspJ2msm6clMCkdW9"];
   const voice = body.voice === "f" ? ERLAUBT[1] : body.voice === "m" ? ERLAUBT[0] : ERLAUBT.includes(body.voice) ? body.voice : (process.env.ELEVENLABS_VOICE_ID || "TX3LPaxmHKxFdv7VOQHJ");
-  const r = await elevenlabs(key.trim(), voice, text);
+  const r = await elevenlabs(key.trim(), voice, text, true);
   if (!r.ok) return res.status(502).json({ fehler: "tts", status: r.status, detail: await grund(r) });
   res.setHeader("Content-Type", "audio/mpeg");
   res.status(200).send(Buffer.from(await r.arrayBuffer()));
@@ -26,14 +26,15 @@ export default async function handler(req, res) {
 
 // Erst das ausdrucksstärkste Modell (v3), sonst das bewährte (multilingual v2). Etwas schneller und lebendiger eingestellt.
 const MODELLE = [
-  { model_id: "eleven_v3", voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: 1.06 } },
+  // Flash: startet am schnellsten (ca. 0,1 s Modellzeit), klingt trotzdem natürlich
+  { model_id: "eleven_flash_v2_5", voice_settings: { stability: 0.4, similarity_boost: 0.75, style: 0, use_speaker_boost: true, speed: 1.06 } },
   { model_id: "eleven_multilingual_v2", voice_settings: { stability: 0.35, similarity_boost: 0.75, style: 0.35, use_speaker_boost: true, speed: 1.08 } },
 ];
 let gutesModell = 0;
-async function elevenlabs(key, voice, text) {
+async function elevenlabs(key, voice, text, schnell) {
   let r;
   for (let i = gutesModell; i < MODELLE.length; i++) {
-    r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}`, {
+    r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?optimize_streaming_latency=${schnell ? 2 : 0}&output_format=mp3_44100_64`, {
       method: "POST",
       headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
       body: JSON.stringify({ text, language_code: "de", ...MODELLE[i] }),

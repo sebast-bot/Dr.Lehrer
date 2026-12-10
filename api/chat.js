@@ -113,17 +113,18 @@ ANTWORTFORMAT: Antworte am Ende IMMER mit genau einem JSON-Objekt und sonst nich
 
 function dynamicText(profil, anzahl, gesprochen) {
   const heute = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" });
-  const plan = planFuer(profil);
   return `HEUTE: ${heute}
 EINGABE: Seine letzte Nachricht hat er ${gesprochen ? "GESPROCHEN (diktiert): Rechtschreibung nicht bewerten, Grammatik und Ausdruck schon" : "GETIPPT"}.
 
 PHASE: ${anzahl < 40 ? "IHR LERNT EUCH GERADE ERST KENNEN. Sei jetzt besonders neugierig. Beantworte seine Frage, und stell dann fast immer eine gezielte Rückfrage, um herauszufinden, wo er gerade steht: was ihr gerade in welchem Fach macht, was ihm leicht fällt und was schwer, wann die nächste Arbeit ist, was er gerade braucht, was ihn außerhalb der Schule interessiert. Sammle so viel wie möglich und speichere es im Profil. Trotzdem nur EINE Frage pro Nachricht." : "Ihr kennt euch schon. Frag weiter neugierig nach, wo es passt."}
 
-${FAMILIE}
-
 WAS DU SCHON WEISST (Profil)
-${JSON.stringify(profil)}
-${String(profil.klasse || "").replace(/\D/g, "") === "5" ? "\n" + roadmapKlasse5() + "\n" : ""}${plan ? "\nLEHRPLAN OBERSCHULE SACHSEN (Lernbereiche für diese Klasse, in der üblichen Reihenfolge)\n" + plan : "\n(Klasse noch unbekannt.)"}
+${JSON.stringify(profil)}`;
+}
+
+function schulText(profil) {
+  const plan = planFuer(profil);
+  return `${String(profil.klasse || "").replace(/\D/g, "") === "5" ? "\n" + roadmapKlasse5() + "\n" : ""}${plan ? "\nLEHRPLAN OBERSCHULE SACHSEN (Lernbereiche für diese Klasse, in der üblichen Reihenfolge)\n" + plan : "\n(Klasse noch unbekannt.)"}
 
 SCHULJAHR SACHSEN: Beginn Anfang August, Winterferien Mitte Februar, Halbjahreszeugnis davor, Sommerferien ab Ende Juni/Juli. Die Lernbereiche oben kommen grob in dieser Reihenfolge übers Jahr verteilt. Schätz anhand des Datums, was gerade dran sein dürfte und was als Nächstes kommt, und frag ihn, ob das stimmt. Für andere Fächer (z.B. Englisch, Geographie, Biologie, Geschichte, Technik/Computer, Kunst, Musik) nutz dein Wissen über die sächsischen Oberschul-Lehrpläne, und schau bei Bedarf per Websuche nach (Lehrplan-Datenbank Schulportal Sachsen).`;
 }
@@ -169,18 +170,20 @@ export default async function handler(req, res) {
 
   const params = {
     model: "claude-opus-5-5",
+    speed: "fast",
     max_tokens: 16000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     output_config: { effort: "low" },
     system: [
-      { type: "text", text: STATIC, cache_control: { type: "ephemeral" } },
+      { type: "text", text: STATIC + "\n\n" + FAMILIE, cache_control: { type: "ephemeral" } },
+      { type: "text", text: schulText(profil), cache_control: { type: "ephemeral" } },
       { type: "text", text: dynamicText(profil, verlauf.length, body.gesprochen === true) },
     ],
     tools: [{
       type: "web_search_20260318",
       name: "web_search",
-      max_uses: 4,
+      max_uses: 2,
       user_location: { type: "approximate", country: "DE", region: "Sachsen", timezone: "Europe/Berlin" },
     }],
     messages,
@@ -189,8 +192,9 @@ export default async function handler(req, res) {
   // Fallback-Stufen: erst voll (Websuche + Fallback-Modell), dann ohne Beta-Extras, dann ganz ohne Werkzeuge
   const stufen = [
     params,
-    (({ betas, fallbacks, ...rest }) => ({ ...rest, tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 4 }] }))(params),
-    (({ betas, fallbacks, tools, ...rest }) => rest)(params),
+    (({ speed, ...rest }) => rest)(params),
+    (({ betas, fallbacks, speed, ...rest }) => ({ ...rest, tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 2 }] }))(params),
+    (({ betas, fallbacks, tools, speed, ...rest }) => rest)(params),
   ];
   async function run(p) {
     const call = p.betas ? (x) => client.beta.messages.create(x) : (x) => client.messages.create(x);
@@ -209,7 +213,9 @@ export default async function handler(req, res) {
       catch (e) {
         letzterFehler = e;
         // Nur bei "ungültige Anfrage" die nächste, einfachere Stufe probieren
-        if (!(e instanceof Anthropic.BadRequestError) || /credit|balance|billing/i.test(e.message || "")) throw e;
+        // Schnellmodus ausgelastet (429) oder nicht erlaubt: normal weitermachen
+        const schnell = p.speed && (e instanceof Anthropic.RateLimitError || e instanceof Anthropic.BadRequestError || e instanceof Anthropic.PermissionDeniedError);
+        if (!schnell && (!(e instanceof Anthropic.BadRequestError) || /credit|balance|billing/i.test(e.message || ""))) throw e;
         console.error("Stufe fehlgeschlagen:", e.status, e.message);
       }
     }
