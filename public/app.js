@@ -296,7 +296,10 @@ function startRecAudio() {
     rec.maxT = setTimeout(() => { if (rec.active) finishRec(); }, 170000);
   }).catch((err) => {
     rec.cancel = true; finishRec();
-    hint("Bitte erlaube Dr.L den Zugriff aufs Mikrofon (im Browser oder in den Handy-Einstellungen) und versuch es nochmal.", 10000);
+    const n = (err && err.name) || "";
+    if (n === "NotAllowedError" || n === "SecurityError") hint("Das Mikro ist gesperrt. Tipp oben in der Adresszeile auf das Schloss und erlaube das Mikrofon. Wenn du Dr.L aus WhatsApp geöffnet hast: oben rechts auf die drei Punkte und „In Chrome öffnen“ bzw. „In Safari öffnen“.", 15000);
+    else if (n === "NotFoundError") hint("Ich finde kein Mikrofon an diesem Gerät.", 8000);
+    else hint("Das Mikro klappt hier gerade nicht (" + n + "). Öffne Dr.L am besten direkt in Chrome oder Safari. Bis dahin: ins Textfeld tippen und das Mikro der Tastatur nutzen.", 15000);
   });
   return true;
 }
@@ -325,6 +328,7 @@ function finishRecAudio() {
 }
 function startRec() {
   if (status.stimme && CAN_RECORD && !sttOff) return startRecAudio();
+  if (status.stimme && !CAN_RECORD) { hint("In diesem Fenster kann ich nicht aufnehmen. Wenn du Dr.L aus WhatsApp geöffnet hast: oben rechts auf die drei Punkte und „In Chrome öffnen“ bzw. „In Safari öffnen“. Oder ins Textfeld tippen und das Mikro der Tastatur nutzen.", 15000); return false; }
   if (!SR || SR_UNRELIABLE || srBroken()) { noMicHint(); return false; }
   stopSpeaking();
   rec.active = true; rec.locked = false; rec.cancel = false; rec.text = ""; rec.interim = "";
@@ -384,7 +388,12 @@ mic.addEventListener("pointermove", (e) => {
   if (rec.startY - e.clientY > 70) { rec.locked = true; if (navigator.vibrate) navigator.vibrate(20); recUI(true); hint("Festgestellt. Sprich in Ruhe, dann tippe auf den roten Knopf zum Senden.", 4000); }
   else if (rec.startX - e.clientX > 110) { rec.cancel = true; finishRec(); $("hint").hidden = false; hint("Abgebrochen.", 2000); }
 });
-const release = () => { if (rec.active && !rec.locked) finishRec(); };
+// Kurz tippen = Aufnahme läuft weiter (festgestellt), nochmal tippen = senden. Gedrückt halten = wie bei WhatsApp.
+const release = () => {
+  if (!rec.active || rec.locked) return;
+  if (Date.now() - rec.t0 < 450) { rec.locked = true; recUI(true); hint("Ich höre zu. Sprich einfach, dann tippe nochmal auf den Knopf zum Senden.", 5000); return; }
+  finishRec();
+};
 mic.addEventListener("pointerup", release);
 mic.addEventListener("pointercancel", release);
 mic.addEventListener("contextmenu", (e) => e.preventDefault());
