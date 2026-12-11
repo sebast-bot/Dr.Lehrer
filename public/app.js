@@ -497,14 +497,14 @@ async function ladeEinst() {
   try {
     const r = await fetch("/api/einstellungen", { headers: { "x-app-code": state.code || "" } });
     const e = await r.json(); if (!r.ok) throw 0;
-    $("nAn").checked = !!e.nacht.an; $("nVon").value = e.nacht.von; $("nBis").value = e.nacht.bis; $("lim").value = e.limit;
+    $("nAn").checked = !!e.nacht.an; $("nVon").value = e.nacht.von; $("nBis").value = e.nacht.bis; $("nWe").checked = e.nacht.wochenendeFrei !== false; $("lim").value = e.limit;
     n.textContent = "Heute verbraucht: ca. " + (e.heute || 0).toFixed(2).replace(".", ",") + " $" + (e.speicher ? "" : " (Server-Speicher fehlt, Einstellungen wirken nicht)");
   } catch { n.textContent = "Einstellungen konnten nicht geladen werden."; }
 }
 async function speichereEinst() {
   const n = $("einstNote");
   try {
-    const r = await fetch("/api/einstellungen", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": state.code || "" }, body: JSON.stringify({ nacht: { an: $("nAn").checked, von: $("nVon").value, bis: $("nBis").value }, limit: Number(String($("lim").value).replace(",", ".")) }) });
+    const r = await fetch("/api/einstellungen", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": state.code || "" }, body: JSON.stringify({ nacht: { an: $("nAn").checked, von: $("nVon").value, bis: $("nBis").value, wochenendeFrei: $("nWe").checked }, limit: Number(String($("lim").value).replace(",", ".")) }) });
     if (!r.ok) throw 0; n.textContent = "Gespeichert ✓";
   } catch { n.textContent = "Speichern hat nicht geklappt."; }
 }

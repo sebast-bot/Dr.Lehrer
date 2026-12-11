@@ -15,7 +15,7 @@ export default async function handler(req, res) {
     const alt = await einstellungen();
     const n = b.nacht || {};
     const neu = {
-      nacht: { an: typeof n.an === "boolean" ? n.an : alt.nacht.an, von: zeit(n.von, alt.nacht.von), bis: zeit(n.bis, alt.nacht.bis) },
+      nacht: { an: typeof n.an === "boolean" ? n.an : alt.nacht.an, von: zeit(n.von, alt.nacht.von), bis: zeit(n.bis, alt.nacht.bis), wochenendeFrei: typeof n.wochenendeFrei === "boolean" ? n.wochenendeFrei : alt.nacht.wochenendeFrei },
       limit: Number.isFinite(Number(b.limit)) && Number(b.limit) >= 0 ? Math.min(50, Number(b.limit)) : alt.limit,
     };
     try { await speichereEinstellungen(neu); } catch { return res.status(500).json({ fehler: "speicher" }); }

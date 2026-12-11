@@ -155,6 +155,7 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
   <h3 style="font:700 15px/1.2 Archivo,sans-serif;color:var(--acc);margin:16px 0 6px">Nachtpause und Tageslimit</h3>
   <div class="einst">
     <label><input type="checkbox" id="nAn"> Nachtpause von <input type="time" id="nVon"> bis <input type="time" id="nBis"> Uhr</label>
+    <label><input type="checkbox" id="nWe"> Freitag- und Samstagnacht keine Pause</label>
     <label>Tageslimit (optional): <input type="number" id="lim" min="0" step="0.5" style="width:5.5em"> $ pro Tag (0 = kein Limit)</label>
     <button class="sec" id="einstSave" type="button">Speichern</button>
   </div>
@@ -162,6 +163,6 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
   <details><summary>Einrichtung ändern</summary><p>Hier kannst du Name, Klasse und deine Infos zum Kind neu eingeben.</p><button class="sec" id="editSetup" type="button">Einrichtung öffnen</button></details>
   <div class="acts"><button class="pri" id="pOk">Schließen</button></div>
 </dialog>
-<script src="/app.js?v=26"></script>
+<script src="/app.js?v=27"></script>
 </body>
 </html>

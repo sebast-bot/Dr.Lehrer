@@ -27,7 +27,7 @@ export async function lies(n = 200) {
 }
 
 // ---------- Einstellungen (Nachtpause, Tageslimit) und Tageskosten ----------
-export const STANDARD = { nacht: { an: true, von: "21:00", bis: "06:00" }, limit: 0 };
+export const STANDARD = { nacht: { an: true, von: "21:00", bis: "06:00", wochenendeFrei: true }, limit: 0 };
 export const tagBerlin = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
 
 export async function einstellungen() {

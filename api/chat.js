@@ -184,7 +184,7 @@ export default async function handler(req, res) {
   // Nachtpause und Tageslimit (Eltern-Einstellungen)
   const einst = await einstellungen();
   const jetzt = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Berlin" });
-  if (einst.nacht && einst.nacht.an && inZeitfenster(jetzt, einst.nacht.von, einst.nacht.bis)) {
+  if (einst.nacht && einst.nacht.an && inZeitfenster(jetzt, einst.nacht.von, einst.nacht.bis) && !(einst.nacht.wochenendeFrei && wochenendNacht(jetzt, einst.nacht.von))) {
     return res.status(200).json({ fehler: "nacht", meldung: `Fuchs schläft gerade (Nachtpause ${einst.nacht.von} bis ${einst.nacht.bis} Uhr). Ab ${einst.nacht.bis} Uhr bin ich wieder da. Gute Nacht, Mikosch! 🦊🌙` });
   }
   if (einst.limit > 0 && (await kostenHeute()) >= einst.limit) {
@@ -341,4 +341,13 @@ function papaText() {
   else if (tag < "2027-02-15") wo = `Papa ist (laut Plan) in Chile, wo er geboren ist; dort trifft er zum ersten Mal seine leibliche Mutter und seine Schwestern (dort ist es jetzt ${uhr("America/Santiago")} Uhr, 4 Stunden früher als in Deutschland, und es ist Sommer).`;
   else wo = "Wo Papa gerade ist, weißt du nicht genau: frag Mikosch.";
   return "PAPA-BRÜCKE: " + wo + " Frag ab und zu, ob er von Papa gehört hat, und schlag manchmal vor, Papa ein Foto oder eine kurze Nachricht per WhatsApp zu schicken (z.B. etwas, das er heute gelernt oder gebaut hat). Denk an die Zeitverschiebung (nachts dort nicht anrufen). Nicht in jeder Nachricht.";
+}
+
+// Gehört die aktuelle Nacht zu einem Freitag- oder Samstagabend? (nach Mitternacht zählt der Vortag)
+function wochenendNacht(jetzt, von) {
+  const tag = new Date().toLocaleDateString("en-US", { weekday: "short", timeZone: "Europe/Berlin" });
+  const tage = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  let i = tage.indexOf(tag);
+  if (jetzt < von) i = (i + 6) % 7; // nach Mitternacht: Abend war gestern
+  return i === 5 || i === 6;
 }
