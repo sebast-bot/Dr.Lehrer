@@ -20,6 +20,7 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Archivo,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
 button,textarea,input,select{font:inherit;color:inherit}
 .top{display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) max(5vw,18px) 10px;background:var(--bg)}
+.top .fox{width:48px;height:48px;margin:-8px -8px -8px -10px}
 .wm{font:italic 900 34px/0.9 Archivo,sans-serif;letter-spacing:-1.5px}.wm span{color:var(--acc)}
 .who{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .tag{border:1.5px solid var(--line);border-radius:99px;padding:3px 10px;font-size:13px;color:var(--soft);white-space:nowrap}
@@ -87,7 +88,7 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
 </style>
 </head>
 <body>
-<header class="top"><div class="wm">Fuch<span>s</span></div><div class="who" id="who"></div></header>
+<header class="top"><img class="fox" src="/fuchs-logo.svg" alt="" width="40" height="40"><div class="wm">Fuch<span>s</span></div><div class="who" id="who"></div></header>
 
 <main id="main">
   <div class="note" id="note" hidden></div>
