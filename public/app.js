@@ -89,7 +89,7 @@ function addMe(text) { log.append(el("div", "msg me", text)); scroll(); }
 function addDr(text, vorlesen) {
   const b = el("div", "msg dr"); b.append(document.createTextNode(text));
   const row = el("div", "row"), s = el("button", "say", "Vorlesen");
-  s.type = "button"; s.onclick = () => speak(text); row.append(s); b.append(row);
+  s.type = "button"; s.onclick = () => speak(text); row.append(s); if (state.vorlesenErlaubt === true) b.append(row);
   log.append(b); scroll();
   if (vorlesen) speak(text);
 }
@@ -509,6 +509,13 @@ async function speichereEinst() {
   } catch { n.textContent = "Speichern hat nicht geklappt."; }
 }
 $("einstSave").onclick = speichereEinst;
+function vorlesenUI() {
+  const an = state.vorlesenErlaubt === true;
+  $("autoL").hidden = !an; $("vorlesenAn").checked = an;
+  if (!an) $("auto").checked = false;
+}
+$("vorlesenAn").onchange = () => { state.vorlesenErlaubt = $("vorlesenAn").checked; $("auto").checked = state.vorlesenErlaubt; save(); vorlesenUI(); };
+vorlesenUI();
 $("parents").onclick = () => { renderOverview(); renderVoices(); ladeEinst(); $("dlgParents").showModal(); };
 $("pOk").onclick = () => $("dlgParents").close();
 $("editSetup").onclick = () => { $("dlgParents").close(); showSetup(); };
@@ -521,7 +528,7 @@ $("rYes").onclick = () => {
 };
 
 // ---------- Start ----------
-load();
+load(); vorlesenUI();
 if ((state.startWissen || 0) < 2) {
   if (state.profil && /^Miko \(Mikosch\)/.test(state.profil.elterninfo || "")) state.profil.elterninfo = START.elterninfo;
   state.profil = mitStart(state.profil); state.startWissen = 2; save();

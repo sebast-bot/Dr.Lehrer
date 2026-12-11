@@ -134,7 +134,7 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
       </button>
     </form>
     <div class="meta">
-      <label><input type="checkbox" id="auto" checked> Antworten vorlesen</label>
+      <label id="autoL" hidden><input type="checkbox" id="auto"> Antworten vorlesen</label>
       <span><button id="parents" type="button">Eltern-Übersicht</button> · <button id="reset" type="button">Neu anfangen</button></span>
     </div>
   </div>
@@ -149,18 +149,19 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
   <h2>Eltern-Übersicht</h2>
   <div id="ov"></div>
   <h3 style="font:700 15px/1.2 Archivo,sans-serif;color:var(--acc);margin:16px 0 6px">Stimme</h3>
+  <label style="display:block;margin:0 0 8px"><input type="checkbox" id="vorlesenAn"> Vorlesen einschalten (Fuchs spricht seine Antworten)</label>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="voiceSel" style="flex:1;min-width:0;font-size:16px;padding:10px 12px;border:0;border-radius:12px;background:var(--card2);color:var(--ink)"></select><button class="sec" id="voiceTry" type="button">Probe hören</button></div>
   <p id="voiceNote" style="font-size:13px;color:var(--soft);margin:6px 0 0"></p>
   <h3 style="font:700 15px/1.2 Archivo,sans-serif;color:var(--acc);margin:16px 0 6px">Nachtpause und Tageslimit</h3>
   <div class="einst">
     <label><input type="checkbox" id="nAn"> Nachtpause von <input type="time" id="nVon"> bis <input type="time" id="nBis"> Uhr</label>
-    <label>Tageslimit: <input type="number" id="lim" min="0" step="0.5" style="width:5.5em"> $ pro Tag (0 = kein Limit)</label>
+    <label>Tageslimit (optional): <input type="number" id="lim" min="0" step="0.5" style="width:5.5em"> $ pro Tag (0 = kein Limit)</label>
     <button class="sec" id="einstSave" type="button">Speichern</button>
   </div>
   <p id="einstNote" style="font-size:13px;color:var(--soft);margin:6px 0 0"></p>
   <details><summary>Einrichtung ändern</summary><p>Hier kannst du Name, Klasse und deine Infos zum Kind neu eingeben.</p><button class="sec" id="editSetup" type="button">Einrichtung öffnen</button></details>
   <div class="acts"><button class="pri" id="pOk">Schließen</button></div>
 </dialog>
-<script src="/app.js?v=24"></script>
+<script src="/app.js?v=25"></script>
 </body>
 </html>
