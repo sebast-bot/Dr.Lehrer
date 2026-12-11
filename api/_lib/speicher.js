@@ -25,3 +25,32 @@ export async function lies(n = 200) {
   const profil = await cmd("GET", "drl:profil");
   return { profil: profil ? JSON.parse(profil) : null, verlauf: log.map((x) => { try { return JSON.parse(x); } catch { return x; } }) };
 }
+
+// ---------- Einstellungen (Nachtpause, Tageslimit) und Tageskosten ----------
+export const STANDARD = { nacht: { an: true, von: "21:00", bis: "06:00" }, limit: 1.5 };
+export const tagBerlin = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+
+export async function einstellungen() {
+  if (!speicherAktiv()) return STANDARD;
+  try {
+    const e = await cmd("GET", "drl:einstellungen");
+    const x = e ? JSON.parse(e) : {};
+    return { nacht: { ...STANDARD.nacht, ...(x.nacht || {}) }, limit: typeof x.limit === "number" ? x.limit : STANDARD.limit };
+  } catch (e) { console.error(e.message); return STANDARD; }
+}
+export async function speichereEinstellungen(e) {
+  if (!speicherAktiv()) throw new Error("kein speicher");
+  await cmd("SET", "drl:einstellungen", JSON.stringify(e));
+}
+export async function kostenHeute() {
+  if (!speicherAktiv()) return 0;
+  try { return Number(await cmd("GET", "drl:kosten:" + tagBerlin())) || 0; } catch { return 0; }
+}
+export async function addKosten(usd) {
+  if (!speicherAktiv() || !(usd > 0)) return;
+  try {
+    const k = "drl:kosten:" + tagBerlin();
+    await cmd("INCRBYFLOAT", k, String(usd.toFixed(6)));
+    await cmd("EXPIRE", k, String(60 * 60 * 24 * 40));
+  } catch (e) { console.error(e.message); }
+}

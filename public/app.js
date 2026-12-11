@@ -273,7 +273,7 @@ async function ask(text, gesprochen) {
         schluessel: "Der Schlüssel für Fuchs fehlt oder ist falsch. Das muss einmal in den Einstellungen eingetragen werden.",
         guthaben: "Das Guthaben für Fuchs ist aufgebraucht. Bitte bei Anthropic aufladen.",
         pause: "Kurze Verschnaufpause, versuch es gleich nochmal.",
-      }[data.fehler] || "Da hat etwas nicht geklappt. Versuch es gleich nochmal. (Fehler: " + (data.fehler || "leer") + (data.detail ? " – " + data.detail : "") + ")";
+      }[data.fehler] || data.meldung || "Da hat etwas nicht geklappt. Versuch es gleich nochmal. (Fehler: " + (data.fehler || "leer") + (data.detail ? " – " + data.detail : "") + ")";
       log.append(el("div", "wait", msg)); scroll();
       return;
     }
@@ -492,7 +492,24 @@ function renderVoices() {
 }
 $("voiceSel").onchange = () => { state.stimme = $("voiceSel").value; save(); };
 $("voiceTry").onclick = () => { state.stimme = $("voiceSel").value; save(); speak("Hey, ich bin Fuchs. So klinge ich mit dieser Stimme. Worüber wollen wir heute reden?"); };
-$("parents").onclick = () => { renderOverview(); renderVoices(); $("dlgParents").showModal(); };
+async function ladeEinst() {
+  const n = $("einstNote"); n.textContent = "";
+  try {
+    const r = await fetch("/api/einstellungen", { headers: { "x-app-code": state.code || "" } });
+    const e = await r.json(); if (!r.ok) throw 0;
+    $("nAn").checked = !!e.nacht.an; $("nVon").value = e.nacht.von; $("nBis").value = e.nacht.bis; $("lim").value = e.limit;
+    n.textContent = "Heute verbraucht: ca. " + (e.heute || 0).toFixed(2).replace(".", ",") + " $" + (e.speicher ? "" : " (Server-Speicher fehlt, Einstellungen wirken nicht)");
+  } catch { n.textContent = "Einstellungen konnten nicht geladen werden."; }
+}
+async function speichereEinst() {
+  const n = $("einstNote");
+  try {
+    const r = await fetch("/api/einstellungen", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": state.code || "" }, body: JSON.stringify({ nacht: { an: $("nAn").checked, von: $("nVon").value, bis: $("nBis").value }, limit: Number(String($("lim").value).replace(",", ".")) }) });
+    if (!r.ok) throw 0; n.textContent = "Gespeichert ✓";
+  } catch { n.textContent = "Speichern hat nicht geklappt."; }
+}
+$("einstSave").onclick = speichereEinst;
+$("parents").onclick = () => { renderOverview(); renderVoices(); ladeEinst(); $("dlgParents").showModal(); };
 $("pOk").onclick = () => $("dlgParents").close();
 $("editSetup").onclick = () => { $("dlgParents").close(); showSetup(); };
 $("reset").onclick = () => $("dlgReset").showModal();
