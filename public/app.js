@@ -511,7 +511,7 @@ async function speichereEinst() {
 $("einstSave").onclick = speichereEinst;
 function vorlesenUI() {
   const an = state.vorlesenErlaubt === true;
-  $("autoL").hidden = !an; $("vorlesenAn").checked = an;
+  $("autoL").style.display = an ? "" : "none"; $("vorlesenAn").checked = an;
   if (!an) $("auto").checked = false;
 }
 $("vorlesenAn").onchange = () => { state.vorlesenErlaubt = $("vorlesenAn").checked; $("auto").checked = state.vorlesenErlaubt; save(); vorlesenUI(); };
