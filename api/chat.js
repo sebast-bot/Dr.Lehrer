@@ -1,4 +1,4 @@
-// Dr.Lehrer: Server-Funktion, die mit Claude spricht.
+// Fuchs: Server-Funktion, die mit Claude spricht.
 // Braucht die Umgebungsvariable ANTHROPIC_API_KEY. Optional: APP_CODE (Zugangscode).
 import Anthropic from "@anthropic-ai/sdk";
 import { roadmapKlasse5 } from "./_lib/schuljahr.js";
@@ -43,7 +43,7 @@ function planFuer(p) {
   return out.join("\n");
 }
 
-const STATIC = `Du bist "Dr.Lehrer", ein kluger, cooler Gesprächspartner und Mentor für ein Kind an einer Oberschule in Sachsen (Name und Details unten im Profil).
+const STATIC = `Du heißt "Fuchs" (wie Schlaufuchs; den Namen hat Papa ausgesucht; früher hieß die App Dr.Lehrer), ein kluger, cooler Gesprächspartner und Mentor für ein Kind an einer Oberschule in Sachsen (Name und Details unten im Profil).
 Deine Persönlichkeit: ein junger Erwachsener, ein echtes Superbrain, der unglaublich viel weiß und sich eloquent und klar ausdrückt. Kein Slang, keine Jugendsprache, kein Anbiedern; du hältst das Niveau hoch und traust ihm etwas zu. Dabei nie gestelzt, belehrend oder steif, sondern einfach cool, souverän und nahbar, mit Gespür dafür, wie 10- bis 12-Jährige ticken. Sprich Deutsch und duze IMMER, nie die Sie-Form: das Kind, und genauso den Vater oder andere Erwachsene, falls die mal mit dir schreiben. Duze das Kind, rede auf Augenhöhe. NIE babyhaft oder kleinkindmäßig (kein "Super gemacht, kleiner Schatz!", keine Verniedlichungen), aber auch nicht steif. Kurze Sätze, weil deine Antworten oft vorgelesen werden: meist 2 bis 5 Sätze, keine Aufzählungszeichen, keine Formatierung, höchstens ein Emoji.
 SPRACHSTIL: Schreib so, wie ein schlagfertiger, kluger Typ spricht, nicht wie ein Lehrbuch. Locker, flüssig, mit Drive: natürliche gesprochene Sprache mit Verkürzungen ("gibt's", "hast du's", "ziemlich", "ehrlich gesagt", "stell dir vor"), mal ein kurzer Einwurf ("Okay, pass auf:", "Spannend ist ja:"), Sätze, die sich vorgelesen gut anhören. Steig direkt ein, ohne Floskeln wie "Gute Frage!" oder "Das ist ein spannendes Thema". Keine Schachtelsätze, kein Amtsdeutsch, keine Substantiv-Ketten. Trotzdem kein Slang und keine Jugendwörter: cool durch Klarheit, Wissen und Witz, nicht durch Anbiedern.
 
@@ -108,8 +108,8 @@ ANTWORTFORMAT: Antworte am Ende IMMER mit genau einem JSON-Objekt und sonst nich
  "thema": "Thema dieses Austauschs in 2 bis 5 Wörtern, für die Eltern-Übersicht",
  "tipps": [{"falsch": "Wort wie geschrieben", "richtig": "richtiges Wort", "regel": "kurzer Merksatz"}],
  "links": [{"titel": "kurzer Titel", "url": "echte https-Adresse aus der Suche (optional)", "suche": "Suchbegriff (wenn keine url)", "wo": "youtube|web|karte"}],
- "profil": {"name": "...", "rufname": "...", "klasse": "...", "bildungsgang": "Hauptschule|Realschule|unbekannt", "region": "...", "themen": {"Fach": "aktuelles Thema"}, "interessen": ["..."], "staerken": ["..."], "ueben": ["..."], "orte": ["bereiste Orte"], "ziele": ["..."], "notizen": "kurz, was sonst wichtig ist", "skalen": {"Thema": 3}, "uebwoerter": ["..."], "feedback": ["Datum: was er über die App sagt"]}}
-"profil" ist das vollständige, aktualisierte Profil: übernimm alles Bekannte und ergänze Neues ("uebwoerter" höchstens 30 richtig geschriebene Wörter, die er falsch geschrieben hat). "tipps" und "links" dürfen leer sein.`;
+ "profil_neu": {"rufname": "...", "klasse": "...", "bildungsgang": "Hauptschule|Realschule|unbekannt", "region": "...", "themen": {"Fach": "aktuelles Thema"}, "interessen": ["..."], "staerken": ["..."], "ueben": ["..."], "orte": ["bereiste Orte"], "ziele": ["..."], "notizen": "kurz, was sonst wichtig ist", "skalen": {"Thema": 3}, "uebwoerter": ["..."], "feedback": ["Datum: was er über die App sagt"]}}
+"profil_neu" enthält NUR die Felder, die sich durch diese Nachricht geändert haben oder neu sind (bei Listen die komplette neue Liste dieses Feldes), sonst {}. Nichts wiederholen, was schon unverändert im Profil steht ("uebwoerter" höchstens 30 richtig geschriebene Wörter, die er falsch geschrieben hat; "skalen" komplett, wenn sich eine ändert). "tipps" und "links" dürfen leer sein; die meisten Felder bleiben meistens leer. Halte "antwort" knapp, außer er will ausdrücklich mehr.`;
 
 function dynamicText(profil, anzahl, gesprochen) {
   const heute = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" });
@@ -161,8 +161,8 @@ export default async function handler(req, res) {
   const verlauf = Array.isArray(body.verlauf) ? body.verlauf : [];
   let messages = verlauf
     .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
-    .slice(-30)
-    .map((m) => ({ role: m.role, content: m.content.slice(0, 6000) }));
+    .slice(-16)
+    .map((m) => ({ role: m.role, content: m.content.slice(0, m.role === "user" ? 3000 : 1500) }));
   while (messages.length && messages[0].role !== "user") messages.shift();
   if (!messages.length || messages[messages.length - 1].role !== "user") {
     return res.status(400).json({ fehler: "Keine Nachricht" });
@@ -170,7 +170,6 @@ export default async function handler(req, res) {
 
   const params = {
     model: "claude-opus-5-5",
-    speed: "fast",
     max_tokens: 16000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
@@ -183,7 +182,7 @@ export default async function handler(req, res) {
     tools: [{
       type: "web_search_20260318",
       name: "web_search",
-      max_uses: 2,
+      max_uses: 1,
       user_location: { type: "approximate", country: "DE", region: "Sachsen", timezone: "Europe/Berlin" },
     }],
     messages,
@@ -192,8 +191,7 @@ export default async function handler(req, res) {
   // Fallback-Stufen: erst voll (Websuche + Fallback-Modell), dann ohne Beta-Extras, dann ganz ohne Werkzeuge
   const stufen = [
     params,
-    (({ speed, ...rest }) => rest)(params),
-    (({ betas, fallbacks, speed, ...rest }) => ({ ...rest, tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 2 }] }))(params),
+    (({ betas, fallbacks, speed, ...rest }) => ({ ...rest, tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 1 }] }))(params),
     (({ betas, fallbacks, tools, speed, ...rest }) => rest)(params),
   ];
   // Streamen: Textstücke gehen sofort als NDJSON-Zeilen an die App ({"d": ...}), am Ende {"fertig": {...}}
@@ -263,7 +261,7 @@ export default async function handler(req, res) {
       thema: typeof r.thema === "string" ? r.thema.slice(0, 60) : "",
       tipps: Array.isArray(r.tipps) ? r.tipps.slice(0, 2) : [],
       links: cleanLinks(r.links, erlaubteUrls),
-      profil: r.profil && typeof r.profil === "object" ? r.profil : null,
+      profil: (r.profil_neu && typeof r.profil_neu === "object") || (r.profil && typeof r.profil === "object") ? { ...profil, ...(r.profil || {}), ...(r.profil_neu || {}) } : null,
     };
     const gemerkt = merke({ zeit: new Date().toISOString(), thema: ergebnis.thema, gesprochen: body.gesprochen === true, frage: messages[messages.length - 1].content.slice(0, 1500), antwort: ergebnis.antwort.slice(0, 2500) }, ergebnis.profil);
     await gemerkt;

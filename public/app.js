@@ -175,7 +175,7 @@ function showSetup() {
   const p = mitStart(state.profil);
   const f = el("form", "setup");
   f.append(el("h2", "", "Einrichtung"));
-  f.append(el("small", "", "Ist schon mit dem ausgefüllt, was du erzählt hast. Einfach prüfen und speichern. Dr.L lernt danach im Gespräch von selbst dazu."));
+  f.append(el("small", "", "Ist schon mit dem ausgefüllt, was du erzählt hast. Einfach prüfen und speichern. Fuchs lernt danach im Gespräch von selbst dazu."));
   const field = (label, node) => { f.append(el("label", "", label)); f.append(node); return node; };
   let codeIn = null;
   if (status.code) { codeIn = field("Zugangscode", el("input")); codeIn.value = state.code || ""; codeIn.autocomplete = "off"; }
@@ -187,7 +187,7 @@ function showSetup() {
   for (const [v, t] of [["Realschule", "Realschulabschluss"], ["Hauptschule", "Hauptschulabschluss"], ["unbekannt", "Weiß ich noch nicht"]]) { const o = el("option", "", t); o.value = v; weg.append(o); }
   weg.value = p.bildungsgang || "Realschule";
   const reg = field("Wohngegend (nur grob, z.B. Region oder nächste größere Stadt)", el("input")); reg.value = p.region || "";
-  const info = field("Was soll Dr.Lehrer über dein Kind wissen? (Interessen, Stärken, woran es arbeitet)", el("textarea")); info.value = p.elterninfo || "";
+  const info = field("Was soll Fuchs über dein Kind wissen? (Interessen, Stärken, woran es arbeitet)", el("textarea")); info.value = p.elterninfo || "";
   const err = el("p", "err"); err.hidden = true; f.append(err);
   const btn = el("button", "pri", "Speichern und loslegen"); btn.type = "submit"; f.append(btn);
   f.onsubmit = async (e) => {
@@ -222,7 +222,7 @@ async function ask(text, gesprochen) {
   stopSpeaking();
   addMe(text);
   state.verlauf.push({ role: "user", content: text });
-  const w = el("div", "wait", "Dr.L denkt nach …"); log.append(w); scroll();
+  const w = el("div", "wait", "Fuchs denkt nach …"); log.append(w); scroll();
   const vorlesen = $("auto").checked;
   let live = null, gesprochenBis = 0;
   try {
@@ -270,8 +270,8 @@ async function ask(text, gesprochen) {
       state.verlauf.pop();
       const msg = {
         code: "Der Zugangscode stimmt nicht. Öffne unten die Eltern-Übersicht und dann die Einrichtung.",
-        schluessel: "Der Schlüssel für Dr.L fehlt oder ist falsch. Das muss einmal in den Einstellungen eingetragen werden.",
-        guthaben: "Das Guthaben für Dr.L ist aufgebraucht. Bitte bei Anthropic aufladen.",
+        schluessel: "Der Schlüssel für Fuchs fehlt oder ist falsch. Das muss einmal in den Einstellungen eingetragen werden.",
+        guthaben: "Das Guthaben für Fuchs ist aufgebraucht. Bitte bei Anthropic aufladen.",
         pause: "Kurze Verschnaufpause, versuch es gleich nochmal.",
       }[data.fehler] || "Da hat etwas nicht geklappt. Versuch es gleich nochmal. (Fehler: " + (data.fehler || "leer") + (data.detail ? " – " + data.detail : "") + ")";
       log.append(el("div", "wait", msg)); scroll();
@@ -323,7 +323,7 @@ function srBroken() { try { return localStorage.getItem(KEY + "-srbroken") === "
 function setSrBroken() { try { localStorage.setItem(KEY + "-srbroken", "1"); } catch (e) {} }
 function noMicHint() {
   if (IS_MOBILE) hint("Hier klappt das Mikro der App leider nicht. Tippe ins Textfeld und nutze das Mikrofon auf deiner Handy-Tastatur.", 10000);
-  else hint("In diesem Browser klappt das Mikro leider nicht. Tipp: Klick ins Textfeld und drück Windows-Taste + H, dann kannst du diktieren. Oder öffne Dr.L in Chrome oder Edge.", 14000);
+  else hint("In diesem Browser klappt das Mikro leider nicht. Tipp: Klick ins Textfeld und drück Windows-Taste + H, dann kannst du diktieren. Oder öffne Fuchs in Chrome oder Edge.", 14000);
   inp.focus();
 }
 const rec = { active: false, locked: false, startY: 0, startX: 0, text: "", interim: "", recog: null, timer: null, t0: 0, cancel: false };
@@ -360,9 +360,9 @@ function startRecAudio() {
   }).catch((err) => {
     rec.cancel = true; finishRec();
     const n = (err && err.name) || "";
-    if (n === "NotAllowedError" || n === "SecurityError") hint("Das Mikro ist gesperrt. Tipp oben in der Adresszeile auf das Schloss und erlaube das Mikrofon. Wenn du Dr.L aus WhatsApp geöffnet hast: oben rechts auf die drei Punkte und „In Chrome öffnen“ bzw. „In Safari öffnen“.", 15000);
+    if (n === "NotAllowedError" || n === "SecurityError") hint("Das Mikro ist gesperrt. Tipp oben in der Adresszeile auf das Schloss und erlaube das Mikrofon. Wenn du Fuchs aus WhatsApp geöffnet hast: oben rechts auf die drei Punkte und „In Chrome öffnen“ bzw. „In Safari öffnen“.", 15000);
     else if (n === "NotFoundError") hint("Ich finde kein Mikrofon an diesem Gerät.", 8000);
-    else hint("Das Mikro klappt hier gerade nicht (" + n + "). Öffne Dr.L am besten direkt in Chrome oder Safari. Bis dahin: ins Textfeld tippen und das Mikro der Tastatur nutzen.", 15000);
+    else hint("Das Mikro klappt hier gerade nicht (" + n + "). Öffne Fuchs am besten direkt in Chrome oder Safari. Bis dahin: ins Textfeld tippen und das Mikro der Tastatur nutzen.", 15000);
   });
   return true;
 }
@@ -391,9 +391,9 @@ function finishRecAudio() {
 }
 const IS_MIBROWSER = /MiuiBrowser|XiaoMi\/Mint|HeyTapBrowser|SamsungBrowser\/[0-9]/i.test(UA) && !/SamsungBrowser/i.test(UA) || /MiuiBrowser/i.test(UA);
 function startRec() {
-  if (IS_MIBROWSER) { hint("Im Xiaomi-Browser klappt das Mikro oft nicht. Öffne Dr.L bitte in Chrome: Link kopieren, Chrome öffnen, oben einfügen. Tipp: In Chrome über die drei Punkte „Zum Startbildschirm hinzufügen“, dann hast du Dr.L wie eine App.", 16000); }
+  if (IS_MIBROWSER) { hint("Im Xiaomi-Browser klappt das Mikro oft nicht. Öffne Fuchs bitte in Chrome: Link kopieren, Chrome öffnen, oben einfügen. Tipp: In Chrome über die drei Punkte „Zum Startbildschirm hinzufügen“, dann hast du Fuchs wie eine App.", 16000); }
   if (status.stt && CAN_RECORD && !sttOff) return startRecAudio();
-  if (status.stt && !CAN_RECORD) { hint("In diesem Fenster kann ich nicht aufnehmen. Wenn du Dr.L aus WhatsApp geöffnet hast: oben rechts auf die drei Punkte und „In Chrome öffnen“ bzw. „In Safari öffnen“. Oder ins Textfeld tippen und das Mikro der Tastatur nutzen.", 15000); return false; }
+  if (status.stt && !CAN_RECORD) { hint("In diesem Fenster kann ich nicht aufnehmen. Wenn du Fuchs aus WhatsApp geöffnet hast: oben rechts auf die drei Punkte und „In Chrome öffnen“ bzw. „In Safari öffnen“. Oder ins Textfeld tippen und das Mikro der Tastatur nutzen.", 15000); return false; }
   if (!SR || SR_UNRELIABLE || srBroken()) { noMicHint(); return false; }
   stopSpeaking();
   rec.active = true; rec.locked = false; rec.cancel = false; rec.text = ""; rec.interim = "";
@@ -411,7 +411,7 @@ function startRec() {
     // "no-speech" (Stille) und "aborted" sind normal und werden ignoriert
     if (ev.error === "no-speech" || ev.error === "aborted") return;
     rec.cancel = true; rec.err = true; finishRec();
-    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") hint("Bitte erlaube Dr.L den Zugriff aufs Mikrofon (im Browser oder in den Handy-Einstellungen) und versuch es nochmal.", 10000);
+    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") hint("Bitte erlaube Fuchs den Zugriff aufs Mikrofon (im Browser oder in den Handy-Einstellungen) und versuch es nochmal.", 10000);
     else if (ev.error === "audio-capture") hint("Ich finde kein Mikrofon. Ist eins angeschlossen und frei?", 8000);
     else { setSrBroken(); noMicHint(); }
   };
@@ -480,9 +480,9 @@ function renderOverview() {
   block("Ziele und Ideen", p.ziele);
   block("Orte, die er kennt", p.orte);
   block("Feedback von ihm zur App", p.feedback);
-  if (p.notizen) block("Notizen von Dr.Lehrer", [p.notizen]);
+  if (p.notizen) block("Notizen von Fuchs", [p.notizen]);
   block("Letzte Gesprächsthemen", (state.log || []).slice(-30).reverse().map((x) => x.d + "  " + x.t));
-  if (!ov.childNodes.length) ov.append(el("p", "", "Noch keine Gespräche. Sobald dein Kind mit Dr.Lehrer redet, erscheinen hier Themen und Interessen."));
+  if (!ov.childNodes.length) ov.append(el("p", "", "Noch keine Gespräche. Sobald dein Kind mit Fuchs redet, erscheinen hier Themen und Interessen."));
 }
 function renderVoices() {
   const sel = $("voiceSel"); sel.textContent = "";
@@ -491,7 +491,7 @@ function renderVoices() {
   $("voiceNote").textContent = status.stimme ? (lastVoice ? "Gerade aktiv: " + lastVoice : "") : "Für eine sehr natürliche Stimme fehlt noch der ElevenLabs-Schlüssel. Bis dahin liest die beste Stimme des Geräts vor.";
 }
 $("voiceSel").onchange = () => { state.stimme = $("voiceSel").value; save(); };
-$("voiceTry").onclick = () => { state.stimme = $("voiceSel").value; save(); speak("Hey, ich bin Dr. L. So klinge ich mit dieser Stimme. Worüber wollen wir heute reden?"); };
+$("voiceTry").onclick = () => { state.stimme = $("voiceSel").value; save(); speak("Hey, ich bin Fuchs. So klinge ich mit dieser Stimme. Worüber wollen wir heute reden?"); };
 $("parents").onclick = () => { renderOverview(); renderVoices(); $("dlgParents").showModal(); };
 $("pOk").onclick = () => $("dlgParents").close();
 $("editSetup").onclick = () => { $("dlgParents").close(); showSetup(); };
@@ -511,7 +511,7 @@ if ((state.startWissen || 0) < 2) {
 }
 renderWho();
 fetch("/api/status").then((r) => r.json()).then((s) => { status = s; }).catch(() => {}).finally(() => {
-  if (!status.bereit) note("Dr.Lehrer ist noch nicht fertig eingerichtet: Der Schlüssel fehlt noch.");
+  if (!status.bereit) note("Fuchs ist noch nicht fertig eingerichtet: Der Schlüssel fehlt noch.");
   if (!state.eingerichtet || (status.code && !state.code)) showSetup(); else renderChat();
 });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

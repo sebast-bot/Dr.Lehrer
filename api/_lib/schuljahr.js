@@ -1,6 +1,6 @@
 // Schuljahres-Roadmap Oberschule Sachsen (Lehrpläne 2019, Lehrplan-Datenbank Schulportal Sachsen).
 // Zeitrichtwerte (Ustd.) stehen im Lehrplan; die Monate sind eine Schätzung, weil jede Schule
-// die Reihenfolge und das Tempo selbst festlegt. Dr.L gleicht das im Gespräch mit dem Kind ab.
+// die Reihenfolge und das Tempo selbst festlegt. Fuchs gleicht das im Gespräch mit dem Kind ab.
 
 // Schuljahr in Sachsen: Start Mitte August, Herbstferien Oktober, Weihnachtsferien,
 // Halbjahresinformation + Winterferien Februar, Osterferien, Ende Ende Juni/Anfang Juli.
