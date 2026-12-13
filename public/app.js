@@ -417,6 +417,8 @@ function startRec() {
   };
   r.onend = () => {
     // Manche Handys beenden die Erkennung nach einer Pause: weitermachen, solange aufgenommen wird
+    // Android piept bei jedem Neustart der Erkennung: dort nicht neu starten, sondern das Gesagte direkt abschicken
+    if (rec.active && rec.recog === r && IS_ANDROID) { finishRec(); return; }
     if (rec.active && rec.recog === r && rec.restarts++ < 40) { try { r.start(); } catch (e) {} }
   };
   try { r.start(); } catch (e) {}
