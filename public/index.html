@@ -152,10 +152,10 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
   <label style="display:block;margin:0 0 8px"><input type="checkbox" id="vorlesenAn"> Vorlesen einschalten (Fuchs spricht seine Antworten)</label>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="voiceSel" style="flex:1;min-width:0;font-size:16px;padding:10px 12px;border:0;border-radius:12px;background:var(--card2);color:var(--ink)"></select><button class="sec" id="voiceTry" type="button">Probe hören</button></div>
   <p id="voiceNote" style="font-size:13px;color:var(--soft);margin:6px 0 0"></p>
-  <h3 style="font:700 15px/1.2 Archivo,sans-serif;color:var(--acc);margin:16px 0 6px">Nachtpause und Tageslimit</h3>
+  <h3 style="font:700 15px/1.2 Archivo,sans-serif;color:var(--acc);margin:16px 0 6px">Schlafens-Erinnerung und Tageslimit</h3>
   <div class="einst">
-    <label><input type="checkbox" id="nAn"> Nachtpause von <input type="time" id="nVon"> bis <input type="time" id="nBis"> Uhr</label>
-    <label><input type="checkbox" id="nWe"> Freitag- und Samstagnacht keine Pause</label>
+    <label><input type="checkbox" id="nAn"> Fuchs erinnert ans Schlafengehen von <input type="time" id="nVon"> bis <input type="time" id="nBis"> Uhr</label>
+    <label><input type="checkbox" id="nWe"> Freitag- und Samstagnacht keine Erinnerung</label>
     <label>Tageslimit (optional): <input type="number" id="lim" min="0" step="0.5" style="width:5.5em"> $ pro Tag (0 = kein Limit)</label>
     <button class="sec" id="einstSave" type="button">Speichern</button>
   </div>

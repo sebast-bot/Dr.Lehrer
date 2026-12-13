@@ -122,11 +122,11 @@ ANTWORTFORMAT: Antworte am Ende IMMER mit genau einem JSON-Objekt und sonst nich
  "profil_neu": {"rufname": "...", "klasse": "...", "bildungsgang": "Hauptschule|Realschule|unbekannt", "region": "...", "themen": {"Fach": "aktuelles Thema"}, "niveau": {"Bereich": 1-10}, "spirale": {"Thema": {"stand": "...", "zuletzt": "JJJJ-MM-TT", "welle": 1-5}}, "interessen": ["..."], "staerken": ["..."], "ueben": ["..."], "orte": ["bereiste Orte"], "ziele": ["..."], "notizen": "kurz, was sonst wichtig ist", "skalen": {"Thema": 3}, "uebwoerter": ["..."], "feedback": ["Datum: was er über die App sagt"], "termine": ["JJJJ-MM-TT Fach: Thema (Test/Arbeit)"], "freunde": ["..."], "lehrer": {"Fach": "Name, kurze Notiz"}, "stundenplan": "kurz"}}
 "profil_neu" enthält NUR die Felder, die sich durch diese Nachricht geändert haben oder neu sind (bei Listen die komplette neue Liste dieses Feldes), sonst {}. Nichts wiederholen, was schon unverändert im Profil steht ("uebwoerter" höchstens 30 richtig geschriebene Wörter, die er falsch geschrieben hat; "skalen" komplett, wenn sich eine ändert). "tipps" und "links" dürfen leer sein; die meisten Felder bleiben meistens leer. Halte "antwort" knapp, außer er will ausdrücklich mehr.`;
 
-function dynamicText(profil, anzahl, gesprochen) {
+function dynamicText(profil, anzahl, gesprochen, bettZeit, jetzt) {
   const heute = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" });
   const uhr = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
   return `HEUTE: ${heute}, ${uhr} Uhr (deutsche Zeit)
-${papaText()}
+${papaText()}${bettZeit ? `\nSCHLAFENSZEIT: Es ist ${jetzt} Uhr, eigentlich Zeit fürs Bett. Erinnere Mikosch einmal locker und freundlich daran, langsam ins Bett zu gehen (z.B. "Es ist schon spät, lass uns langsam Schluss machen"). Kein Verbot, kein Druck, nicht in jeder Nachricht wiederholen; beantworte seine Frage trotzdem ganz normal.` : ""}
 EINGABE: Seine letzte Nachricht hat er ${gesprochen ? "GESPROCHEN (diktiert): Rechtschreibung nicht bewerten, Grammatik und Ausdruck schon" : "GETIPPT"}.
 
 PHASE: ${anzahl < 40 ? "IHR LERNT EUCH GERADE ERST KENNEN. Sei jetzt besonders neugierig. Beantworte seine Frage, und stell dann fast immer eine gezielte Rückfrage, um herauszufinden, wo er gerade steht: was ihr gerade in welchem Fach macht, was ihm leicht fällt und was schwer, wann die nächste Arbeit ist, was er gerade braucht, was ihn außerhalb der Schule interessiert. Sammle so viel wie möglich und speichere es im Profil. Trotzdem nur EINE Frage pro Nachricht." : "Ihr kennt euch schon. Frag weiter neugierig nach, wo es passt."}
@@ -181,12 +181,11 @@ export default async function handler(req, res) {
     return res.status(400).json({ fehler: "Keine Nachricht" });
   }
 
-  // Nachtpause und Tageslimit (Eltern-Einstellungen)
+  // Schlafens-Erinnerung und Tageslimit (Eltern-Einstellungen)
   const einst = await einstellungen();
   const jetzt = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Berlin" });
-  if (einst.nacht && einst.nacht.an && inZeitfenster(jetzt, einst.nacht.von, einst.nacht.bis) && !(einst.nacht.wochenendeFrei && wochenendNacht(jetzt, einst.nacht.von))) {
-    return res.status(200).json({ fehler: "nacht", meldung: `Fuchs schläft gerade (Nachtpause ${einst.nacht.von} bis ${einst.nacht.bis} Uhr). Ab ${einst.nacht.bis} Uhr bin ich wieder da. Gute Nacht, Mikosch! 🦊🌙` });
-  }
+  // Keine Sperre mehr: zur Schlafenszeit erinnert Fuchs nur freundlich ans Bett (Papas Wunsch)
+  const bettZeit = !!(einst.nacht && einst.nacht.an && inZeitfenster(jetzt, einst.nacht.von, einst.nacht.bis) && !(einst.nacht.wochenendeFrei && wochenendNacht(jetzt, einst.nacht.von)));
   if (einst.limit > 0 && (await kostenHeute()) >= einst.limit) {
     return res.status(200).json({ fehler: "limit", meldung: "Für heute haben wir richtig viel geredet, mein Tagesvorrat ist aufgebraucht. Morgen geht es weiter! Bis dahin: Erzähl doch Mama oder Papa, was du heute Spannendes gelernt hast." });
   }
@@ -200,7 +199,7 @@ export default async function handler(req, res) {
     system: [
       { type: "text", text: STATIC + "\n\n" + FAMILIE, cache_control: { type: "ephemeral" } },
       { type: "text", text: schulText(profil), cache_control: { type: "ephemeral" } },
-      { type: "text", text: dynamicText(profil, verlauf.length, body.gesprochen === true) },
+      { type: "text", text: dynamicText(profil, verlauf.length, body.gesprochen === true, bettZeit, jetzt) },
     ],
     tools: [{
       type: "web_search_20260318",
