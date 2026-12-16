@@ -33,8 +33,9 @@ export async function merke(eintrag, profil) {
 }
 
 export async function lies(n = 200) {
-  const log = (await cmd("LRANGE", "fuchs:log", "0", String(n - 1))) || [];
-  const profil = await cmd("GET", "fuchs:profil");
+  let log = (await cmd("LRANGE", "fuchs:log", "0", String(n - 1))) || [];
+  if (log.length < n) log = log.concat((await cmd("LRANGE", "drl:log", "0", String(n - 1 - log.length))) || []);
+  const profil = (await cmd("GET", "fuchs:profil")) || (await cmd("GET", "drl:profil"));
   return { profil: profil ? JSON.parse(profil) : null, verlauf: log.map((x) => { try { return JSON.parse(x); } catch { return x; } }) };
 }
 
