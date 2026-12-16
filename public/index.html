@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Fuchs</title>
+<title>Fuchs-App</title>
 <meta name="theme-color" content="#0e0f13">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg?v=2" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Fuchs">
+<meta name="apple-mobile-web-app-title" content="Fuchs-App">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,600;0,700;0,900;1,900&display=swap" rel="stylesheet">
 <style>
@@ -21,7 +21,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Archivo,system
 button,textarea,input,select{font:inherit;color:inherit}
 .top{display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) max(5vw,18px) 10px;background:var(--bg)}
 .top .fox{width:48px;height:48px;margin:-8px -8px -8px -10px}
-.wm{font:italic 900 34px/0.9 Archivo,sans-serif;letter-spacing:-1.5px}.wm span{color:var(--acc)}
+.wm{font:italic 900 34px/0.9 Archivo,sans-serif;letter-spacing:-1.5px}.wm span{color:var(--acc)}.wm small{font-size:.62em;letter-spacing:-.5px;margin-left:1px}
 .who{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .tag{border:1.5px solid var(--line);border-radius:99px;padding:3px 10px;font-size:13px;color:var(--soft);white-space:nowrap}
 .tag.y{border-color:var(--acc);color:var(--acc);font-weight:700}
@@ -89,7 +89,7 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
 </style>
 </head>
 <body>
-<header class="top"><img class="fox" src="/fuchs-logo.svg?v=2" alt="" width="40" height="40"><div class="wm">Fuch<span>s</span></div><div class="who" id="who"></div></header>
+<header class="top"><img class="fox" src="/fuchs-logo.svg?v=2" alt="" width="40" height="40"><div class="wm">Fuch<span>s</span><small>-App</small></div><div class="who" id="who"></div></header>
 
 <main id="main">
   <div class="note" id="note" hidden></div>
@@ -163,6 +163,6 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
   <details><summary>Einrichtung ändern</summary><p>Hier kannst du Name, Klasse und deine Infos zum Kind neu eingeben.</p><button class="sec" id="editSetup" type="button">Einrichtung öffnen</button></details>
   <div class="acts"><button class="pri" id="pOk">Schließen</button></div>
 </dialog>
-<script src="/app.js?v=29"></script>
+<script src="/app.js?v=30"></script>
 </body>
 </html>

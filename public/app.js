@@ -1,7 +1,8 @@
 {
 // ---------- Grundlagen ----------
 const $ = (id) => document.getElementById(id);
-const KEY = "drlehrer-app-v1";
+const KEY = "fuchs-app-v1";
+const ALT_KEY = "drlehrer-app-v1"; // alter Name, wird einmal übernommen
 const log = $("log"), inp = $("inp"), sendBtn = $("send"), mic = $("mic"), main = $("main");
 let state = { profil: {}, verlauf: [], log: [], code: "", eingerichtet: false };
 let status = { code: false, stimme: false, bereit: true };
@@ -10,7 +11,7 @@ let busy = false;
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function scroll() { main.scrollTop = main.scrollHeight; }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
-function load() { try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.profil) state = { ...state, ...s }; } catch (e) {} }
+function load() { try { if (!localStorage.getItem(KEY) && localStorage.getItem(ALT_KEY)) { localStorage.setItem(KEY, localStorage.getItem(ALT_KEY)); if (localStorage.getItem(ALT_KEY + "-srbroken")) localStorage.setItem(KEY + "-srbroken", "1"); } const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.profil) state = { ...state, ...s }; } catch (e) {} }
 function note(t) { const n = $("note"); n.textContent = t; n.hidden = !t; }
 function hint(t, ms) { const h = $("hint"); h.textContent = t; h.hidden = false; if (ms) setTimeout(() => { h.hidden = true; }, ms); }
 

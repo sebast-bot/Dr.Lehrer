@@ -1,9 +1,9 @@
 {
-  "name": "dr-lehrer",
+  "name": "fuchs-app",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Dr.Lehrer - ein Gesprächspartner und Mentor für Schüler",
+  "description": "Fuchs-App - ein Gesprächspartner und Mentor für Schüler",
   "engines": { "node": ">=20" },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0"
