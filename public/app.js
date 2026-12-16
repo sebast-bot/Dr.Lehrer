@@ -342,7 +342,9 @@ function recUI(on) {
   swap();
 }
 // Aufnahme über ElevenLabs: ohne Piepen, auch in Opera. Wird genutzt, wenn der ElevenLabs-Schlüssel da ist.
-let sttOff = false;
+// Wenn die Erkennung über ElevenLabs einmal scheitert, für 12 Stunden gleich die Handy-Erkennung nehmen
+let sttOff = (() => { try { return Date.now() - Number(localStorage.getItem(KEY + "-sttoff") || 0) < 12 * 3600e3; } catch (e) { return false; } })();
+function setSttOff() { sttOff = true; try { localStorage.setItem(KEY + "-sttoff", String(Date.now())); } catch (e) {} }
 const CAN_RECORD = !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 function startRecAudio() {
   stopSpeaking();
@@ -384,8 +386,8 @@ function finishRecAudio() {
       const d = await r.json().catch(() => ({}));
       $("hint").hidden = true;
       if (r.ok) { if (d.text) ask(d.text, true); else hint("Ich habe nichts verstanden. Sprich etwas näher am Handy.", 4000); return; }
-      sttOff = true; // nächstes Mal die Erkennung des Geräts nehmen
-      hint("Die Spracherkennung hat gerade nicht geklappt (" + (d.status || r.status) + "). Versuch es nochmal.", 8000);
+      setSttOff(); // ab jetzt die Erkennung des Handys nehmen
+      hint("Das hab ich leider nicht mitbekommen. Sprich es bitte nochmal, jetzt klappt es.", 8000);
     } catch (e) { hint("Keine Verbindung. Bist du online?", 5000); }
   };
   if (mr && mr.state !== "inactive") { mr.onstop = done; try { mr.stop(); } catch (e) { done(); } } else done();
