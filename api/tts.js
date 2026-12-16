@@ -2,14 +2,21 @@
 // 1. Microsoft Azure Speech (offiziell, 500.000 Zeichen/Monat gratis): AZURE_SPEECH_KEY + AZURE_SPEECH_REGION
 // 2. ElevenLabs: ELEVENLABS_API_KEY
 const AZURE = { m: "de-DE-FlorianMultilingualNeural", f: "de-DE-SeraphinaMultilingualNeural" };
+// Falls eine Region die Multilingual-Stimmen nicht hat: normale deutsche Neural-Stimmen
+const AZURE_ERSATZ = { m: "de-DE-ConradNeural", f: "de-DE-KatjaNeural" };
 const azureAn = () => Boolean(process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION);
 const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-function azure(text, wer) {
+async function azure(text, wer) {
+  const a = await azureStimme(text, AZURE[wer] || AZURE.m);
+  if (a.ok || a.status === 401 || a.status === 403 || a.status === 429) return a;
+  return azureStimme(text, AZURE_ERSATZ[wer] || AZURE_ERSATZ.m);
+}
+function azureStimme(text, stimme) {
   const region = process.env.AZURE_SPEECH_REGION.trim().toLowerCase().replace(/\s+/g, "");
   return fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
     method: "POST",
-    headers: { "Ocp-Apim-Subscription-Key": process.env.AZURE_SPEECH_KEY.trim(), "Content-Type": "application/ssml+xml", "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3", "User-Agent": "dr-lehrer" },
-    body: `<speak version='1.0' xml:lang='de-DE'><voice name='${AZURE[wer] || AZURE.m}'><prosody rate='+6%'>${esc(text)}</prosody></voice></speak>`,
+    headers: { "Ocp-Apim-Subscription-Key": process.env.AZURE_SPEECH_KEY.trim(), "Content-Type": "application/ssml+xml", "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3", "User-Agent": "fuchs-app" },
+    body: `<speak version='1.0' xml:lang='de-DE'><voice name='${stimme}'><prosody rate='+6%'>${esc(text)}</prosody></voice></speak>`,
   });
 }
 
