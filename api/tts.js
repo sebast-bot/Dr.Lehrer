@@ -7,9 +7,9 @@ const AZURE_ERSATZ = { m: "de-DE-ConradNeural", f: "de-DE-KatjaNeural" };
 const azureAn = () => Boolean(process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION);
 const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 async function azure(text, wer) {
-  const a = await azureStimme(text, AZURE[wer] || AZURE.m);
+  const a = await azureStimme(text, AZURE[wer] || AZURE.m); a.stimme = AZURE[wer] || AZURE.m;
   if (a.ok || a.status === 401 || a.status === 403 || a.status === 429) return a;
-  return azureStimme(text, AZURE_ERSATZ[wer] || AZURE_ERSATZ.m);
+  const b = await azureStimme(text, AZURE_ERSATZ[wer] || AZURE_ERSATZ.m); b.stimme = AZURE_ERSATZ[wer] || AZURE_ERSATZ.m; return b;
 }
 function azureStimme(text, stimme) {
   const region = process.env.AZURE_SPEECH_REGION.trim().toLowerCase().replace(/\s+/g, "");
@@ -26,7 +26,7 @@ export default async function handler(req, res) {
   // Kurzer Selbsttest ohne Zugangscode: /api/tts?test=1 (erzeugt nur ein Wort)
   if (req.method === "GET" && req.query && req.query.test) {
     const out = {};
-    if (azureAn()) { const a = await azure("Test", "m"); out.azure = a.ok ? "ok" : a.status + " " + (await a.text().catch(() => "")).slice(0, 200); }
+    if (azureAn()) { const a = await azure("Test", "m"); out.azure = a.ok ? "ok " + a.stimme : a.status + " " + (await a.text().catch(() => "")).slice(0, 200); }
     if (key) { const t = await elevenlabs(key.trim(), "TX3LPaxmHKxFdv7VOQHJ", "Test"); out.elevenlabs = t.ok ? "ok " + t.modell : t.status + " " + (await grund(t)); }
     return res.status(200).json(out);
   }
