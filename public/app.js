@@ -533,7 +533,10 @@ $("rYes").onclick = () => {
 };
 
 // ---------- Start ----------
-load(); vorlesenUI();
+load();
+// 17.12.: Papa hat das Vorlesen (Stimme Florian) für alle eingeschaltet, einmalig auf jedem Gerät
+if (!state.vorlesenV2) { state.vorlesenErlaubt = true; state.vorlesenV2 = true; save(); $("auto").checked = true; }
+vorlesenUI();
 if ((state.startWissen || 0) < 2) {
   if (state.profil && /^Miko \(Mikosch\)/.test(state.profil.elterninfo || "")) state.profil.elterninfo = START.elterninfo;
   state.profil = mitStart(state.profil); state.startWissen = 2; save();
