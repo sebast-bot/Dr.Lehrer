@@ -81,6 +81,7 @@ dialog h2{font:900 26px/1.1 Archivo,sans-serif;margin:0 0 10px;letter-spacing:-.
 dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 dialog button{border:0;border-radius:99px;padding:10px 18px;min-height:44px;cursor:pointer;font-weight:700}
 .pri{background:var(--acc);color:#0e0f13}.sec{background:var(--card2);color:var(--ink)}
+.fwahl{display:flex;flex-direction:column;gap:10px}.fwahl button{width:100%;min-height:52px;font-size:17px}
 dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
 #ov h3{font:700 15px/1.2 Archivo,sans-serif;color:var(--acc);margin:14px 0 4px}#ov ul{margin:0;padding-left:20px;font-size:15px}
 .setup{max-width:520px;margin:0 auto}
@@ -136,6 +137,7 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
       </button>
       <input type="file" id="camIn" accept="image/*" hidden>
+      <input type="file" id="camShot" accept="image/*" capture="environment" hidden>
       <button type="button" class="ib mic" id="mic" aria-label="Gedrückt halten zum Sprechen">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
       </button>
@@ -150,6 +152,14 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
   </div>
 </footer>
 
+<dialog id="dlgFoto">
+  <h2>Foto</h2>
+  <div class="fwahl"><button class="pri" id="fShot">📷 Foto aufnehmen</button><button class="sec" id="fGal">🖼️ Aus der Galerie</button><button class="sec" id="fNo">Abbrechen</button></div>
+</dialog>
+<dialog id="dlgCam">
+  <video id="camVid" autoplay playsinline muted style="width:100%;border-radius:14px;background:#000"></video>
+  <div class="acts"><button class="sec" id="camNo">Abbrechen</button><button class="pri" id="camGo">Auslösen</button></div>
+</dialog>
 <dialog id="dlgReset">
   <h2>Neu anfangen?</h2>
   <p>Fuchs vergisst dann das bisherige Gespräch und alles, was er gelernt hat. Die Einrichtung (Name, Klasse) bleibt.</p>
@@ -173,6 +183,6 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
   <details><summary>Einrichtung ändern</summary><p>Hier kannst du Name, Klasse und deine Infos zum Kind neu eingeben.</p><button class="sec" id="editSetup" type="button">Einrichtung öffnen</button></details>
   <div class="acts"><button class="pri" id="pOk">Schließen</button></div>
 </dialog>
-<script src="/app.js?v=36"></script>
+<script src="/app.js?v=37"></script>
 </body>
 </html>

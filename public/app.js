@@ -320,7 +320,7 @@ inp.addEventListener("input", grow);
 inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) { e.preventDefault(); $("form").requestSubmit(); } });
 // ---------- Foto ----------
 // foto: { daten: base64 ohne Präfix, url: dataURL für die Vorschau }
-function fotoWeg() { foto = null; $("foto").hidden = true; $("cam").classList.remove("has"); $("camIn").value = ""; swap(); }
+function fotoWeg() { foto = null; $("foto").hidden = true; $("cam").classList.remove("has"); swap(); }
 async function fotoVerkleinern(datei) {
   const url = URL.createObjectURL(datei);
   try {
@@ -332,13 +332,37 @@ async function fotoVerkleinern(datei) {
     return { url: durl, daten: durl.split(",")[1] };
   } finally { URL.revokeObjectURL(url); }
 }
-$("cam").onclick = () => { if (!busy && !rec.active) $("camIn").click(); };
-$("camIn").onchange = async () => {
-  const d = $("camIn").files && $("camIn").files[0]; if (!d) return;
+$("cam").onclick = () => { if (!busy && !rec.active) $("dlgFoto").showModal(); };
+$("fNo").onclick = () => $("dlgFoto").close();
+$("fGal").onclick = () => { $("dlgFoto").close(); $("camIn").click(); };
+// Handy: Kamera-App direkt öffnen (capture). Computer: Webcam im Browser.
+const istHandy = window.matchMedia("(pointer:coarse)").matches;
+let camStream = null;
+function camAus() { if (camStream) camStream.getTracks().forEach((t) => t.stop()); camStream = null; $("dlgCam").close(); }
+$("fShot").onclick = async () => {
+  $("dlgFoto").close();
+  if (istHandy || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { $("camShot").click(); return; }
   try {
-    foto = await fotoVerkleinern(d);
-    $("fotoImg").src = foto.url; $("foto").hidden = false; $("cam").classList.add("has"); swap();
-  } catch { fotoWeg(); hint("Das Foto konnte ich nicht öffnen. Versuch es nochmal.", 4000); }
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 } } });
+    $("camVid").srcObject = camStream; $("dlgCam").showModal();
+  } catch { $("camShot").click(); }
+};
+$("camNo").onclick = camAus;
+$("dlgCam").addEventListener("close", () => { if (camStream) camAus(); });
+$("camGo").onclick = () => {
+  const v = $("camVid"); if (!v.videoWidth) return;
+  const f = Math.min(1, 1400 / Math.max(v.videoWidth, v.videoHeight));
+  const c = document.createElement("canvas"); c.width = Math.round(v.videoWidth * f); c.height = Math.round(v.videoHeight * f);
+  c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+  const durl = c.toDataURL("image/jpeg", 0.8); camAus();
+  fotoDa({ url: durl, daten: durl.split(",")[1] });
+};
+function fotoDa(f) { foto = f; $("fotoImg").src = foto.url; $("foto").hidden = false; $("cam").classList.add("has"); swap(); }
+for (const id of ["camIn", "camShot"]) $(id).onchange = async () => {
+  const inp2 = $(id), d = inp2.files && inp2.files[0]; if (!d) return;
+  try { fotoDa(await fotoVerkleinern(d)); }
+  catch { fotoWeg(); hint("Das Foto konnte ich nicht öffnen. Versuch es nochmal.", 4000); }
+  inp2.value = "";
 };
 $("fotoX").onclick = fotoWeg;
 $("form").addEventListener("submit", (e) => { e.preventDefault(); const t = inp.value; const g = diktiert; diktiert = false; inp.value = ""; grow(); ask(t, g); });
