@@ -102,6 +102,39 @@ function addDr(text, vorlesen) {
   log.append(b); scroll();
   if (vorlesen) speak(text);
 }
+// Fuchs zeigt Bilder: echte, frei nutzbare Bilder von Wikimedia Commons (keine erfundenen Adressen)
+function ohneHtml(h) { const d = document.createElement("div"); d.innerHTML = String(h || ""); return (d.textContent || "").trim(); }
+async function commonsBild(suche) {
+  const u = "https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=5"
+    + "&gsrsearch=" + encodeURIComponent(suche)
+    + "&prop=imageinfo&iiprop=url|mime|extmetadata&iiextmetadatafilter=Artist|LicenseShortName&iiurlwidth=900";
+  const r = await fetch(u); if (!r.ok) return null;
+  const j = await r.json(); const seiten = Object.values((j.query && j.query.pages) || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+  for (const p of seiten) {
+    const i = p.imageinfo && p.imageinfo[0]; if (!i || !(i.thumburl || i.url) || !/^image\//.test(i.mime || "image/")) continue;
+    const m = i.extmetadata || {};
+    return { src: i.thumburl || i.url, seite: i.descriptionurl, lizenz: m.LicenseShortName ? ohneHtml(m.LicenseShortName.value) : "", von: m.Artist ? ohneHtml(m.Artist.value).slice(0, 60) : "" };
+  }
+  return null;
+}
+async function addBilder(bilder) {
+  for (const b of (bilder || []).slice(0, 3)) {
+    if (!b || !b.suche) continue;
+    const fig = el("figure", "bild"); log.append(fig); scroll();
+    try {
+      const x = await commonsBild(b.suche);
+      if (!x) { fig.remove(); continue; }
+      const img = el("img"); img.src = x.src; img.alt = b.titel || b.suche; img.loading = "lazy";
+      img.onclick = () => window.open(x.seite || x.src, "_blank", "noopener");
+      img.onload = scroll;
+      const cap = el("figcaption");
+      if (b.titel) cap.append(el("b", "", b.titel + " "));
+      const q = el("a", "", "Quelle: Wikimedia Commons" + (x.von ? ", " + x.von : "") + (x.lizenz ? " (" + x.lizenz + ")" : ""));
+      q.href = x.seite || x.src; q.target = "_blank"; q.rel = "noopener";
+      cap.append(q); fig.append(img, cap);
+    } catch { fig.remove(); }
+  }
+}
 function addTips(tips) {
   for (const t of (tips || []).slice(0, 2)) {
     if (!t || !t.richtig) continue;
@@ -306,6 +339,8 @@ async function ask(text, gesprochen) {
     addDr(antwort, false);
     if (vorlesen) { if (gesprochenBis) sprichDazu(antwort.slice(gesprochenBis)); else speak(antwort); }
     addLinks(data.links);
+    addBilder(data.bilder);
+    if (data.eingabe === "tippen") { hint("✍️ Fuchs möchte, dass du das diesmal tippst. Gute Übung für die Rechtschreibung!", 8000); setTimeout(() => inp.focus(), 300); }
     renderWho(); save();
   } catch (e) {
     w.remove(); if (live) live.remove(); state.verlauf.pop();
@@ -549,6 +584,9 @@ function renderOverview() {
   block("Woran er arbeitet", p.ueben);
   block("Aktuelle Schulthemen", Object.entries(p.themen || {}).map(([f, t]) => f + ": " + t));
   block("Selbsteinschätzungen", Object.entries(p.skalen || {}).map(([k, v]) => k + ": " + v));
+  block("Klassenarbeiten", (p.arbeiten || []).map((a) => [a.datum, a.fach, a.thema].filter(Boolean).join(" ") + (a.erwartet ? ", erwartet: " + a.erwartet : "") + (a.note ? ", Note: " + a.note : "")));
+  block("Termine", p.termine);
+  block("Zum Wiederholen vorgemerkt", (p.wiederholen || []).map((w) => w.was + (w.faellig ? " (am " + w.faellig + ")" : "")));
   block("Schulbücher", Object.entries(p.schulbuecher || {}).map(([f, t]) => f + ": " + t));
   block("Ziele und Ideen", p.ziele);
   block("Orte, die er kennt", p.orte);
