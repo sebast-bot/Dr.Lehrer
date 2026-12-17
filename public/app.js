@@ -70,8 +70,10 @@ async function abspielen(id) {
     }
   } finally { playing = false; if (queue.length && id !== speakId) abspielen(speakId); }
 }
+// Emojis (z.B. 🦊 am Ende) nicht vorlesen
+function ohneEmoji(t) { return String(t || "").replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\u{FE0F}\u{200D}]/gu, "").replace(/\s+([.,!?])/g, "$1").trim(); }
 function sprichDazu(text) { // Stück an die laufende Ausgabe anhängen
-  text = (text || "").trim(); if (!text) return;
+  text = ohneEmoji(text); if (!text || !/[\p{L}\p{N}]/u.test(text)) return;
   if (status.stimme) { queue.push({ p: ttsHol(text) }); abspielen(speakId); return; }
   geraetStimme(text);
 }
@@ -305,7 +307,7 @@ function grow() { inp.style.height = "auto"; inp.style.height = Math.min(inp.scr
 function swap() { const has = inp.value.trim().length > 0; sendBtn.hidden = !has || rec.active; mic.hidden = has && !rec.active; }
 inp.addEventListener("input", grow);
 inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) { e.preventDefault(); $("form").requestSubmit(); } });
-$("form").addEventListener("submit", (e) => { e.preventDefault(); const t = inp.value; inp.value = ""; grow(); ask(t); });
+$("form").addEventListener("submit", (e) => { e.preventDefault(); const t = inp.value; const g = diktiert; diktiert = false; inp.value = ""; grow(); ask(t, g); });
 $("chips").addEventListener("click", (e) => {
   const b = e.target.closest(".chip"); if (!b) return;
   if (b.dataset.fill) { inp.value = b.dataset.fill; grow(); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); return; }
@@ -330,21 +332,22 @@ function noMicHint() {
 const rec = { active: false, locked: false, startY: 0, startX: 0, text: "", interim: "", recog: null, timer: null, t0: 0, cancel: false };
 const MIC_SVG = mic.innerHTML;
 const SEND_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-2-7z"/></svg>';
+const DONE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function recUI(on) {
-  mic.innerHTML = on && rec.locked ? SEND_SVG : MIC_SVG;
+  mic.innerHTML = on && rec.locked ? DONE_SVG : MIC_SVG;
   $("rec").classList.toggle("on", on); inp.hidden = on;
   $("lockhint").classList.toggle("on", on && !rec.locked);
   $("cancelB").classList.toggle("on", on && rec.locked);
   mic.classList.toggle("on", on && !rec.locked); mic.classList.toggle("locked", on && rec.locked);
-  mic.setAttribute("aria-label", on && rec.locked ? "Senden" : "Gedrückt halten zum Sprechen");
+  mic.setAttribute("aria-label", on && rec.locked ? "Fertig gesprochen" : "Tippen oder gedrückt halten zum Sprechen");
   if (on) { rec.t0 = Date.now(); clearInterval(rec.timer); rec.timer = setInterval(() => { const s = Math.floor((Date.now() - rec.t0) / 1000); $("recTime").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }, 250); }
   else { clearInterval(rec.timer); $("recTime").textContent = "0:00"; $("live").textContent = "Ich höre zu …"; }
   swap();
 }
 // Aufnahme über ElevenLabs: ohne Piepen, auch in Opera. Wird genutzt, wenn der ElevenLabs-Schlüssel da ist.
 // Wenn die Erkennung über ElevenLabs einmal scheitert, für 12 Stunden gleich die Handy-Erkennung nehmen
-let sttOff = (() => { try { return Date.now() - Number(localStorage.getItem(KEY + "-sttoff") || 0) < 12 * 3600e3; } catch (e) { return false; } })();
-function setSttOff() { sttOff = true; try { localStorage.setItem(KEY + "-sttoff", String(Date.now())); } catch (e) {} }
+let sttOff = (() => { try { return Date.now() - Number(localStorage.getItem(KEY + "-sttoff2") || 0) < 12 * 3600e3; } catch (e) { return false; } })();
+function setSttOff() { sttOff = true; try { localStorage.setItem(KEY + "-sttoff2", String(Date.now())); } catch (e) {} }
 const CAN_RECORD = !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 function startRecAudio() {
   stopSpeaking();
@@ -369,6 +372,12 @@ function startRecAudio() {
   });
   return true;
 }
+// Diktierter Text landet im Eingabefeld: dort kann man ihn verbessern und dann selbst mit dem Pfeil abschicken
+let diktiert = false;
+function insEingabefeld(t) {
+  inp.value = (inp.value.trim() + " " + t).trim(); diktiert = true; grow();
+  hint("Fertig. Prüf den Text, verbessere ihn, wenn du willst, und tipp dann auf den Pfeil zum Senden.", 7000);
+}
 function finishRecAudio() {
   clearTimeout(rec.maxT);
   const mr = rec.mr, stream = rec.stream, cancel = rec.cancel, dauer = Date.now() - rec.t0;
@@ -380,12 +389,12 @@ function finishRecAudio() {
     const blob = new Blob(rec.chunks, { type: (mr && mr.mimeType) || "audio/webm" });
     rec.chunks = [];
     if (dauer < 600 || blob.size < 1500) { hint("Mikro gedrückt halten, solange du sprichst, dann loslassen.", 4000); return; }
-    hint("Ich schreibe mit …");
+    hint("Ich schreibe auf, was du gesagt hast …");
     try {
       const r = await fetch("/api/stt", { method: "POST", headers: { "Content-Type": blob.type, "x-app-code": state.code || "" }, body: blob });
       const d = await r.json().catch(() => ({}));
       $("hint").hidden = true;
-      if (r.ok) { if (d.text) ask(d.text, true); else hint("Ich habe nichts verstanden. Sprich etwas näher am Handy.", 4000); return; }
+      if (r.ok) { if (d.text) insEingabefeld(d.text); else hint("Ich habe nichts verstanden. Sprich etwas näher am Handy.", 4000); return; }
       setSttOff(); // ab jetzt die Erkennung des Handys nehmen
       hint("Das hab ich leider nicht mitbekommen. Sprich es bitte nochmal, jetzt klappt es.", 8000);
     } catch (e) { hint("Keine Verbindung. Bist du online?", 5000); }
@@ -439,7 +448,7 @@ function finishRec() {
   // kurz warten, damit die letzten Worte noch ankommen
   setTimeout(() => {
     const t = (rec.text + " " + rec.interim).trim();
-    if (!rec.cancel && t) ask(t, true);
+    if (!rec.cancel && t) insEingabefeld(t);
     else if (!rec.cancel && !t && Date.now() - rec.t0 > 1200) hint("Ich habe nichts verstanden. Halte das Mikro gedrückt, während du sprichst.", 4000);
     else if (!rec.cancel && !t) hint("Mikro gedrückt halten, solange du sprichst, dann loslassen.", 4000);
     rec.text = ""; rec.interim = "";
@@ -455,13 +464,13 @@ mic.addEventListener("pointerdown", (e) => {
 });
 mic.addEventListener("pointermove", (e) => {
   if (!rec.active || rec.locked) return;
-  if (rec.startY - e.clientY > 70) { rec.locked = true; if (navigator.vibrate) navigator.vibrate(20); recUI(true); hint("Festgestellt. Sprich in Ruhe, dann tippe auf den roten Knopf zum Senden.", 4000); }
+  if (rec.startY - e.clientY > 70) { rec.locked = true; if (navigator.vibrate) navigator.vibrate(20); recUI(true); hint("Festgestellt. Sprich in Ruhe, dann tipp auf den Knopf. Danach kannst du den Text prüfen und abschicken.", 5000); }
   else if (rec.startX - e.clientX > 110) { rec.cancel = true; finishRec(); $("hint").hidden = false; hint("Abgebrochen.", 2000); }
 });
 // Kurz tippen = Aufnahme läuft weiter (festgestellt), nochmal tippen = senden. Gedrückt halten = wie bei WhatsApp.
 const release = () => {
   if (!rec.active || rec.locked) return;
-  if (Date.now() - rec.t0 < 450) { rec.locked = true; recUI(true); hint("Ich höre zu. Sprich einfach, dann tippe nochmal auf den Knopf zum Senden.", 5000); return; }
+  if (Date.now() - rec.t0 < 450) { rec.locked = true; recUI(true); hint("Ich höre zu, so lange du willst. Wenn du fertig bist, tipp nochmal auf den Knopf. Dann kannst du den Text prüfen und abschicken.", 6000); return; }
   finishRec();
 };
 mic.addEventListener("pointerup", release);

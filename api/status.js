@@ -16,7 +16,7 @@ async function elevenNochGuthaben(key) {
 export default async function handler(req, res) {
   const azure = Boolean(process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION);
   const el = (process.env.ELEVENLABS_API_KEY || "").trim();
-  const stt = el ? await elevenNochGuthaben(el) : false;
+  const stt = azure || (el ? await elevenNochGuthaben(el) : false);
   res.setHeader("Cache-Control", "no-store");
   res.status(200).json({ code: Boolean(process.env.APP_CODE), stimme: azure || Boolean(el), stt, bereit: /^sk-ant-\S+$/.test((process.env.ANTHROPIC_API_KEY || "").trim()) });
 }

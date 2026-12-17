@@ -33,7 +33,7 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).end();
   if (process.env.APP_CODE && req.headers["x-app-code"] !== process.env.APP_CODE) return res.status(401).end();
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
-  const text = String(body.text || "").slice(0, 2500);
+  const text = String(body.text || "").replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").slice(0, 2500);
   if (!text.trim()) return res.status(400).end();
   let fehler = null;
   if (azureAn()) {
