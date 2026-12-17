@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 const KEY = "fuchs-app-v1";
 const ALT_KEY = "drlehrer-app-v1"; // alter Name, wird einmal übernommen
 const log = $("log"), inp = $("inp"), sendBtn = $("send"), mic = $("mic"), main = $("main");
+let foto = null; // Foto, das mit der nächsten Nachricht mitgeht
 let state = { profil: {}, verlauf: [], log: [], code: "", eingerichtet: false };
 let status = { code: false, stimme: false, bereit: true };
 let busy = false;
@@ -88,7 +89,12 @@ function geraetStimme(text) {
 }
 
 // ---------- Nachrichten anzeigen ----------
-function addMe(text) { log.append(el("div", "msg me", text)); scroll(); }
+function addMe(text, bildUrl) {
+  const d = el("div", "msg me");
+  if (bildUrl) { const i = el("img", "bild"); i.src = bildUrl; i.alt = "Dein Foto"; d.append(i); }
+  if (text) d.append(document.createTextNode(text));
+  log.append(d); scroll();
+}
 function addDr(text, vorlesen) {
   const b = el("div", "msg dr"); b.append(document.createTextNode(text));
   const row = el("div", "row"), s = el("button", "say", "Vorlesen");
@@ -222,11 +228,14 @@ function teilAntwort(raw) {
 }
 async function ask(text, gesprochen) {
   text = (text || "").trim();
-  if (busy || !text) return;
+  const bild = foto; // Foto wird nur mit dieser einen Nachricht geschickt, nicht gespeichert
+  if (busy || (!text && !bild)) return;
+  if (!text) text = "Schau mal, ich hab dir ein Foto geschickt.";
   busy = true; sendBtn.disabled = true;
   stopSpeaking();
-  addMe(text);
-  state.verlauf.push({ role: "user", content: text });
+  addMe(text, bild && bild.url);
+  fotoWeg();
+  state.verlauf.push({ role: "user", content: bild ? "📷 (Foto) " + text : text });
   const w = el("div", "wait", "Fuchs denkt nach …"); log.append(w); scroll();
   const vorlesen = $("auto").checked;
   let live = null, gesprochenBis = 0;
@@ -234,7 +243,7 @@ async function ask(text, gesprochen) {
     const r = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-app-code": state.code || "" },
-      body: JSON.stringify({ profil: state.profil, verlauf: state.verlauf.slice(-30), gesprochen: !!gesprochen, stream: true }),
+      body: JSON.stringify({ profil: state.profil, verlauf: state.verlauf.slice(-30), gesprochen: !!gesprochen, stream: true, bild: bild ? { typ: "image/jpeg", daten: bild.daten } : undefined }),
     });
     let data = {};
     if (r.ok && r.body && /ndjson/.test(r.headers.get("content-type") || "")) {
@@ -306,9 +315,32 @@ async function ask(text, gesprochen) {
 
 // ---------- Eingabefeld ----------
 function grow() { inp.style.height = "auto"; inp.style.height = Math.min(inp.scrollHeight, 140) + "px"; swap(); }
-function swap() { const has = inp.value.trim().length > 0; sendBtn.hidden = !has || rec.active; mic.hidden = has && !rec.active; }
+function swap() { const has = inp.value.trim().length > 0 || !!foto; sendBtn.hidden = !has || rec.active; mic.hidden = has && !rec.active; }
 inp.addEventListener("input", grow);
 inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) { e.preventDefault(); $("form").requestSubmit(); } });
+// ---------- Foto ----------
+// foto: { daten: base64 ohne Präfix, url: dataURL für die Vorschau }
+function fotoWeg() { foto = null; $("foto").hidden = true; $("cam").classList.remove("has"); $("camIn").value = ""; swap(); }
+async function fotoVerkleinern(datei) {
+  const url = URL.createObjectURL(datei);
+  try {
+    const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = url; });
+    const max = 1400, f = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * f); c.height = Math.round(img.naturalHeight * f);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const durl = c.toDataURL("image/jpeg", 0.8);
+    return { url: durl, daten: durl.split(",")[1] };
+  } finally { URL.revokeObjectURL(url); }
+}
+$("cam").onclick = () => { if (!busy && !rec.active) $("camIn").click(); };
+$("camIn").onchange = async () => {
+  const d = $("camIn").files && $("camIn").files[0]; if (!d) return;
+  try {
+    foto = await fotoVerkleinern(d);
+    $("fotoImg").src = foto.url; $("foto").hidden = false; $("cam").classList.add("has"); swap();
+  } catch { fotoWeg(); hint("Das Foto konnte ich nicht öffnen. Versuch es nochmal.", 4000); }
+};
+$("fotoX").onclick = fotoWeg;
 $("form").addEventListener("submit", (e) => { e.preventDefault(); const t = inp.value; const g = diktiert; diktiert = false; inp.value = ""; grow(); ask(t, g); });
 $("chips").addEventListener("click", (e) => {
   const b = e.target.closest(".chip"); if (!b) return;
@@ -337,7 +369,7 @@ const SEND_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const DONE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function recUI(on) {
   mic.innerHTML = on && rec.locked ? DONE_SVG : MIC_SVG;
-  $("rec").classList.toggle("on", on); inp.hidden = on;
+  $("rec").classList.toggle("on", on); inp.hidden = on; $("cam").hidden = on;
   $("lockhint").classList.toggle("on", on && !rec.locked);
   $("cancelB").classList.toggle("on", on && rec.locked);
   mic.classList.toggle("on", on && !rec.locked); mic.classList.toggle("locked", on && rec.locked);
@@ -493,6 +525,7 @@ function renderOverview() {
   block("Woran er arbeitet", p.ueben);
   block("Aktuelle Schulthemen", Object.entries(p.themen || {}).map(([f, t]) => f + ": " + t));
   block("Selbsteinschätzungen", Object.entries(p.skalen || {}).map(([k, v]) => k + ": " + v));
+  block("Schulbücher", Object.entries(p.schulbuecher || {}).map(([f, t]) => f + ": " + t));
   block("Ziele und Ideen", p.ziele);
   block("Orte, die er kennt", p.orte);
   block("Feedback von ihm zur App", p.feedback);

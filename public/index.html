@@ -53,6 +53,11 @@ textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:
 .ib svg{width:25px;height:25px}.ib[hidden]{display:none}
 .mic,.send{background:var(--acc);color:#0e0f13}
 .send:disabled{opacity:.5}
+.cam{background:var(--card);color:var(--ink)}.cam.has{background:var(--card2);color:var(--acc)}
+.foto{max-width:720px;margin:0 auto 8px;display:flex;gap:10px;align-items:center;background:var(--card);border-radius:14px;padding:8px;font-size:14px;color:var(--soft)}
+.foto[hidden]{display:none}.foto img{width:56px;height:56px;object-fit:cover;border-radius:10px;flex:none}.foto span{flex:1}
+.foto button{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:var(--card2);color:var(--ink);cursor:pointer;font-size:16px}
+.msg.me img.bild{display:block;max-width:220px;max-height:260px;border-radius:12px;margin-bottom:6px}
 .mic{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .mic.on{transform:scale(1.15);box-shadow:0 0 0 8px rgba(200,255,46,.18)}
 .mic.locked{background:var(--acc)}
@@ -120,12 +125,17 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
       <button class="chip" data-q="Let's talk in English.">English</button>
     </div>
     <div class="hint" id="hint" hidden></div>
+    <div class="foto" id="foto" hidden><img id="fotoImg" alt="Dein Foto"><span>Foto ist dabei. Schreib oder sag noch was dazu, oder schick es einfach ab.</span><button type="button" id="fotoX" aria-label="Foto entfernen">✕</button></div>
     <form class="bar" id="form" autocomplete="off">
       <textarea id="inp" rows="1" autocomplete="off" autocorrect="on" spellcheck="true" name="nachricht" data-lpignore="true" data-form-type="other" placeholder="Schreib oder halt das Mikro …" aria-label="Deine Nachricht"></textarea>
       <div class="rec" id="rec"><span class="dot"></span><span id="recTime">0:00</span><span class="live" id="live">Ich höre zu …</span></div>
       <button type="button" class="ib stopb" id="cancelB" aria-label="Verwerfen" style="background:var(--card);border:2px solid var(--line);color:var(--soft)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
       </button>
+      <button type="button" class="ib cam" id="cam" aria-label="Foto aufnehmen oder auswählen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      </button>
+      <input type="file" id="camIn" accept="image/*" hidden>
       <button type="button" class="ib mic" id="mic" aria-label="Gedrückt halten zum Sprechen">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
       </button>
@@ -163,6 +173,6 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
   <details><summary>Einrichtung ändern</summary><p>Hier kannst du Name, Klasse und deine Infos zum Kind neu eingeben.</p><button class="sec" id="editSetup" type="button">Einrichtung öffnen</button></details>
   <div class="acts"><button class="pri" id="pOk">Schließen</button></div>
 </dialog>
-<script src="/app.js?v=35"></script>
+<script src="/app.js?v=36"></script>
 </body>
 </html>
