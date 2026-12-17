@@ -85,6 +85,19 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 dialog button{border:0;border-radius:99px;padding:10px 18px;min-height:44px;cursor:pointer;font-weight:700}
 .pri{background:var(--acc);color:#0e0f13}.sec{background:var(--card2);color:var(--ink)}
 .fwahl{display:flex;flex-direction:column;gap:10px}.fwahl button{width:100%;min-height:52px;font-size:17px}
+dialog.spiel{max-width:560px;width:96vw;padding:14px}
+.sp-kopf{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.sp-kopf select{flex:1;min-width:0;min-height:42px;border:0;border-radius:12px;background:var(--card2);color:var(--ink);padding:0 8px;font-size:15px}
+.sp-schach{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;aspect-ratio:1;border-radius:10px;overflow:hidden}
+.sp-schach .fd{position:relative;border:0;border-radius:0;padding:0;min-height:0;display:grid;place-items:center;cursor:pointer;font-size:min(9vw,46px);line-height:1}
+.fd.hl{background:#e9e4d4}.fd.dk{background:#7d8a6a}.fd.lz{box-shadow:inset 0 0 0 100px rgba(200,255,46,.35)}.fd.aw{box-shadow:inset 0 0 0 4px var(--acc)}
+.fd.ziel::after{content:"";width:28%;height:28%;border-radius:50%;background:rgba(0,0,0,.28);position:absolute}.fd.schlag::after{width:86%;height:86%;background:none;border:4px solid rgba(0,0,0,.3)}
+.fg{font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",serif}.fg.w{color:#fff;text-shadow:0 0 2px #000,0 0 1px #000,0 1px 2px #000}.fg.b{color:#111}
+.ko{position:absolute;font-size:10px;font-style:normal;color:rgba(0,0,0,.55)}.kr{left:2px;top:1px}.kc{right:3px;bottom:1px}
+.sp-muehle svg{width:100%;aspect-ratio:1;display:block;background:#2a2c33;border-radius:12px}
+.ml{stroke:#c9c9c2;stroke-width:.06}.mp.leer{fill:#c9c9c2}.mp.ich{fill:#f2f2ee;stroke:#000;stroke-width:.04}.mp.fx{fill:#ef6a1a;stroke:#000;stroke-width:.04}
+.mp.aw{stroke:var(--acc);stroke-width:.1}.mp.lz{stroke:var(--acc);stroke-width:.07}.mp.weg{stroke:#ff4b4b;stroke-width:.1}.hit{fill:transparent;cursor:pointer}
+.sp-status{font-weight:700;margin:10px 0 4px;min-height:1.3em}.sp-zuege{font-size:13px;color:var(--soft);max-height:70px;overflow-y:auto;margin:0}
+.sp-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.sp-acts button{flex:1;min-width:120px}
 dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
 #ov h3{font:700 15px/1.2 Archivo,sans-serif;color:var(--acc);margin:14px 0 4px}#ov ul{margin:0;padding-left:20px;font-size:15px}
 .setup{max-width:520px;margin:0 auto}
@@ -126,6 +139,7 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
       <button class="chip" data-q="Was kann man mit Programmieren alles machen?">Programmieren</button>
       <button class="chip" data-q="Wie kann ich mir merken, wie Wörter geschrieben werden?">Rechtschreibung merken</button>
       <button class="chip" data-q="Was kommt in der Schule als Nächstes dran, und wie bereite ich mich am besten vor?">Was kommt als Nächstes in der Schule dran?</button>
+      <button class="chip" data-spiel="schach">♟️ Spielbrett: Schach und Mühle</button>
       <button class="chip" data-q="Let's talk in English.">English</button>
     </div>
     <div class="hint" id="hint" hidden></div>
@@ -163,6 +177,17 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
   <video id="camVid" autoplay playsinline muted style="width:100%;border-radius:14px;background:#000"></video>
   <div class="acts"><button class="sec" id="camNo">Abbrechen</button><button class="pri" id="camGo">Auslösen</button></div>
 </dialog>
+<dialog id="dlgSpiel" class="spiel">
+  <div class="sp-kopf">
+    <select id="spArt" aria-label="Spiel"><option value="schach">♟️ Schach</option><option value="muehle">⚪ Mühle</option></select>
+    <select id="spStufe" aria-label="Stärke"><option value="leicht">Leicht</option><option value="mittel">Mittel</option><option value="stark">Stark</option></select>
+    <select id="spFarbe" aria-label="Wer fängt an"><option value="w">Ich spiele Weiß</option><option value="b">Ich spiele Schwarz</option></select>
+  </div>
+  <div id="spBrett"></div>
+  <p id="spStatus" class="sp-status" aria-live="polite"></p>
+  <p id="spZuege" class="sp-zuege"></p>
+  <div class="sp-acts"><button class="sec" id="spNeu">Neues Spiel</button><button class="pri" id="spFrag">Mit Fuchs besprechen</button><button class="sec" id="spZu">Schließen</button></div>
+</dialog>
 <dialog id="dlgReset">
   <h2>Neu anfangen?</h2>
   <p>Fuchs vergisst dann das bisherige Gespräch und alles, was er gelernt hat. Die Einrichtung (Name, Klasse) bleibt.</p>
@@ -186,6 +211,6 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
   <details><summary>Einrichtung ändern</summary><p>Hier kannst du Name, Klasse und deine Infos zum Kind neu eingeben.</p><button class="sec" id="editSetup" type="button">Einrichtung öffnen</button></details>
   <div class="acts"><button class="pri" id="pOk">Schließen</button></div>
 </dialog>
-<script src="/app.js?v=38"></script>
+<script src="/app.js?v=39"></script>
 </body>
 </html>
