@@ -120,8 +120,8 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
       <button class="chip" data-q="Let's talk in English.">English</button>
     </div>
     <div class="hint" id="hint" hidden></div>
-    <form class="bar" id="form">
-      <textarea id="inp" rows="1" placeholder="Schreib oder halt das Mikro …" aria-label="Deine Nachricht"></textarea>
+    <form class="bar" id="form" autocomplete="off">
+      <textarea id="inp" rows="1" autocomplete="off" autocorrect="on" spellcheck="true" name="nachricht" data-lpignore="true" data-form-type="other" placeholder="Schreib oder halt das Mikro …" aria-label="Deine Nachricht"></textarea>
       <div class="rec" id="rec"><span class="dot"></span><span id="recTime">0:00</span><span class="live" id="live">Ich höre zu …</span></div>
       <button type="button" class="ib stopb" id="cancelB" aria-label="Verwerfen" style="background:var(--card);border:2px solid var(--line);color:var(--soft)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
@@ -163,6 +163,6 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
   <details><summary>Einrichtung ändern</summary><p>Hier kannst du Name, Klasse und deine Infos zum Kind neu eingeben.</p><button class="sec" id="editSetup" type="button">Einrichtung öffnen</button></details>
   <div class="acts"><button class="pri" id="pOk">Schließen</button></div>
 </dialog>
-<script src="/app.js?v=33"></script>
+<script src="/app.js?v=34"></script>
 </body>
 </html>

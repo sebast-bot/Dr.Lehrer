@@ -179,7 +179,9 @@ function showSetup() {
   const f = el("form", "setup");
   f.append(el("h2", "", "Einrichtung"));
   f.append(el("small", "", "Ist schon mit dem ausgefüllt, was du erzählt hast. Einfach prüfen und speichern. Fuchs lernt danach im Gespräch von selbst dazu."));
-  const field = (label, node) => { f.append(el("label", "", label)); f.append(node); return node; };
+  // Kein Passwort-/Autofill-Dialog von Chrome oder Google: alle Felder als "kein Login" markieren
+  f.setAttribute("autocomplete", "off"); f.setAttribute("data-form-type", "other");
+  const field = (label, node) => { f.append(el("label", "", label)); node.setAttribute("autocomplete", "off"); node.setAttribute("data-lpignore", "true"); node.setAttribute("data-form-type", "other"); f.append(node); return node; };
   let codeIn = null;
   if (status.code) { codeIn = field("Zugangscode", el("input")); codeIn.value = state.code || ""; codeIn.autocomplete = "off"; }
   const name = field("Vorname des Kindes", el("input")); name.value = p.name || "";
