@@ -96,6 +96,25 @@ dialog.spiel{max-width:560px;width:96vw;padding:14px}
 .sp-muehle svg{width:100%;aspect-ratio:1;display:block;background:#2a2c33;border-radius:12px}
 .ml{stroke:#c9c9c2;stroke-width:.06}.mp.leer{fill:#c9c9c2}.mp.ich{fill:#f2f2ee;stroke:#000;stroke-width:.04}.mp.fx{fill:#ef6a1a;stroke:#000;stroke-width:.04}
 .mp.aw{stroke:var(--acc);stroke-width:.1}.mp.lz{stroke:var(--acc);stroke-width:.07}.mp.weg{stroke:#ff4b4b;stroke-width:.1}.hit{fill:transparent;cursor:pointer}
+#spBrett .fd{border-radius:0;min-height:0;min-width:0}#spBrett .sp-vier .fd{border-radius:50%}
+.sp-k{border:0;border-radius:12px;background:var(--card2);color:var(--ink);min-height:44px;padding:8px 12px;font-weight:700;cursor:pointer;font-size:16px}
+.sp-k.richtig{background:#2f7d3a;color:#fff}.sp-k.falsch{background:#a33;color:#fff}
+.dst{width:78%;height:78%;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 -3px 0 rgba(0,0,0,.35)}.dst.ich{background:#f2f2ee}.dst.fx{background:#ef6a1a}.dst.dame::after{content:"♛";font-size:min(5vw,24px);color:#000}
+.sp-vier{display:grid;gap:4px;background:#1f4fbf;padding:6px;border-radius:12px;aspect-ratio:7/6}.sp-vier .fd{border:0;border-radius:50%;background:#0e0f13;padding:0;display:grid;place-items:center;cursor:pointer}
+.chip4{width:88%;height:88%;border-radius:50%}.chip4.ich{background:#ffd21e}.chip4.fx{background:#ef6a1a}.chip4.sieg{box-shadow:0 0 0 3px #fff}.chip4.neu{animation:fall .25s}@keyframes fall{from{transform:translateY(-40px)}}
+.sp-sudoku{display:grid;aspect-ratio:1;background:#555;gap:1px;border:2px solid #888;border-radius:8px;overflow:hidden}.sp-sudoku .fd{border:0;background:var(--card2);color:var(--acc);font-size:min(5vw,22px);font-weight:700;padding:0;cursor:pointer}
+.sp-sudoku .fest{color:var(--ink)}.sp-sudoku .falsch{color:#ff5a5a}.sp-sudoku .gleich{background:#3a3d46}.sp-sudoku .aw{background:#4b5a24}.sp-sudoku .rr{border-right:2px solid #888}.sp-sudoku .ru{border-bottom:2px solid #888}
+.sp-pad{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+.sp-woerter{display:flex;flex-direction:column;align-items:center;gap:12px}.galgen{font-size:22px;letter-spacing:2px}.wort{font:900 clamp(20px,6vw,30px)/1.2 Archivo,sans-serif;letter-spacing:3px;text-align:center;word-break:break-all}
+.wordle{display:grid;grid-template-columns:repeat(5,48px);gap:5px}.wz{height:48px;border:2px solid var(--line);border-radius:8px;display:grid;place-items:center;font:900 22px Archivo,sans-serif}
+.wz.gruen,.tk.gruen{background:#2f7d3a;border-color:#2f7d3a;color:#fff}.wz.gelb,.tk.gelb{background:#c59b12;border-color:#c59b12;color:#fff}.wz.grau,.tk.grau{background:#3a3d46;border-color:#3a3d46;color:#9a9da6}
+.tastatur{display:flex;flex-direction:column;gap:5px;width:100%}.tr{display:flex;gap:4px;justify-content:center}.tk{flex:1;max-width:38px;min-height:44px;border:0;border-radius:6px;background:#5a5e69;color:#fff;font-weight:700;cursor:pointer;padding:0}.tk.breit{max-width:56px;flex:1.5}
+.sp-quiz,.sp-rechnen{display:flex;flex-direction:column;gap:10px;align-items:stretch}.qnr{font-size:13px;color:var(--soft)}.qtext{margin:0;font-weight:700}.qtext.gross{font-size:24px;text-align:center}
+.qbild{text-align:center;color:var(--soft)}.qbild img{max-width:100%;max-height:240px;border-radius:8px;background:#fff}.qbild small{display:block;font-size:11px}.qwahl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rinp{font-size:26px;text-align:center;border:0;border-radius:12px;padding:10px;background:var(--card2);color:var(--ink)}
+.sp-schiffe{display:flex;flex-direction:column;gap:12px}.meer{display:grid;grid-template-columns:18px repeat(10,1fr);gap:2px}.meer i{font-size:11px;font-style:normal;color:var(--soft);text-align:center;align-self:center}
+.mz{aspect-ratio:1;border:0;border-radius:3px;background:#1d3f6e;padding:0;cursor:pointer}.mz.schiff{background:#8a8f99}.mz.wasser{background:#2b5b94}.mz.wasser::after{content:"·";color:#cde}.mz.treffer{background:#ef6a1a}.mz.weg{background:#7a1f1f}
+.sp-dame .fd.ziel::after{background:rgba(200,255,46,.6)}
 .sp-status{font-weight:700;margin:10px 0 4px;min-height:1.3em}.sp-zuege{font-size:13px;color:var(--soft);max-height:70px;overflow-y:auto;margin:0}
 .sp-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.sp-acts button{flex:1;min-width:120px}
 dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
@@ -123,7 +142,7 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></div>
   <div class="inner">
     <div class="chips" id="chips">
-      <button class="chip" data-spiel="schach">♟️ Spielbrett: Schach und Mühle</button>
+      <button class="chip" data-spiel="">🎲 Spiele: Schach, Mühle, Sudoku …</button>
       <button class="chip" data-q="Ich hab da mal eine Frage.">Ich hab eine Frage</button>
       <button class="chip" data-q="Ich möchte mich in der Schule verbessern. Hilf mir herauszufinden, wo ich am meisten rausholen kann.">Ich möchte mich in der Schule verbessern</button>
       <button class="chip" data-q="Ich möchte neue Fähigkeiten lernen. Was könnte zu mir passen?">Ich möchte neue Fähigkeiten lernen</button>
@@ -179,9 +198,9 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
 </dialog>
 <dialog id="dlgSpiel" class="spiel">
   <div class="sp-kopf">
-    <select id="spArt" aria-label="Spiel"><option value="schach">♟️ Schach</option><option value="muehle">⚪ Mühle</option></select>
+    <select id="spArt" aria-label="Spiel"></select>
     <select id="spStufe" aria-label="Stärke"><option value="leicht">Leicht</option><option value="mittel">Mittel</option><option value="stark">Stark</option></select>
-    <select id="spFarbe" aria-label="Wer fängt an"><option value="w">Ich spiele Weiß</option><option value="b">Ich spiele Schwarz</option></select>
+    <select id="spOpt" aria-label="Einstellung"></select>
   </div>
   <div id="spBrett"></div>
   <p id="spStatus" class="sp-status" aria-live="polite"></p>
@@ -211,6 +230,6 @@ dialog summary{cursor:pointer;font-weight:700;margin-top:14px}
   <details><summary>Einrichtung ändern</summary><p>Hier kannst du Name, Klasse und deine Infos zum Kind neu eingeben.</p><button class="sec" id="editSetup" type="button">Einrichtung öffnen</button></details>
   <div class="acts"><button class="pri" id="pOk">Schließen</button></div>
 </dialog>
-<script src="/app.js?v=39"></script>
+<script src="/app.js?v=40"></script>
 </body>
 </html>

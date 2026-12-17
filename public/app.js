@@ -340,8 +340,8 @@ async function ask(text, gesprochen) {
     if (vorlesen) { if (gesprochenBis) sprichDazu(antwort.slice(gesprochenBis)); else speak(antwort); }
     addLinks(data.links);
     addBilder(data.bilder);
-    if (data.spiel === "schach" || data.spiel === "muehle") {
-      const sb = el("button", "lnk", data.spiel === "schach" ? "♟️ Schachbrett öffnen" : "⚪ Mühle-Brett öffnen");
+    if (SPIELNAMEN[data.spiel]) {
+      const sb = el("button", "lnk", SPIELNAMEN[data.spiel] + " öffnen");
       sb.onclick = () => spielbrett(data.spiel); const d = el("div", "links"); d.append(sb); log.append(d); scroll();
     }
     if (data.eingabe === "tippen") { hint("✍️ Fuchs möchte, dass du das diesmal tippst. Gute Übung für die Rechtschreibung!", 8000); setTimeout(() => inp.focus(), 300); }
@@ -358,10 +358,11 @@ function swap() { const has = inp.value.trim().length > 0 || !!foto; sendBtn.hid
 inp.addEventListener("input", grow);
 inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer:fine)").matches) { e.preventDefault(); $("form").requestSubmit(); } });
 // ---------- Spielbrett (lädt erst, wenn es gebraucht wird) ----------
+const SPIELNAMEN = { schach: "♟️ Schach", muehle: "⚪ Mühle", dame: "⛀ Dame", viergewinnt: "🔴 Vier gewinnt", sudoku: "🔢 Sudoku", woerter: "🔤 Wörter raten", laender: "🌍 Länderquiz", kopfrechnen: "⚡ Kopfrechen-Duell", schiffe: "🚢 Schiffe versenken" };
 let spielLaedt = null;
 function spielbrett(art) {
   if (window.Spielbrett) return window.Spielbrett.oeffnen(art);
-  if (!spielLaedt) spielLaedt = new Promise((ok, fail) => { const sc = document.createElement("script"); sc.src = "/spiel.js?v=1"; sc.onload = ok; sc.onerror = fail; document.head.append(sc); });
+  if (!spielLaedt) spielLaedt = new Promise((ok, fail) => { const sc = document.createElement("script"); sc.src = "/spiel.js?v=4"; sc.onload = ok; sc.onerror = fail; document.head.append(sc); });
   spielLaedt.then(() => window.Spielbrett.oeffnen(art)).catch(() => { spielLaedt = null; hint("Das Spielbrett konnte nicht laden. Bist du online?", 4000); });
 }
 window.fuchsFrage = (t) => ask(t, false);
@@ -415,7 +416,7 @@ $("fotoX").onclick = fotoWeg;
 $("form").addEventListener("submit", (e) => { e.preventDefault(); const t = inp.value; const g = diktiert; diktiert = false; inp.value = ""; grow(); ask(t, g); });
 $("chips").addEventListener("click", (e) => {
   const b = e.target.closest(".chip"); if (!b) return;
-  if (b.dataset.spiel) { spielbrett(b.dataset.spiel); return; }
+  if (b.dataset.spiel !== undefined) { spielbrett(b.dataset.spiel); return; }
   if (b.dataset.fill) { inp.value = b.dataset.fill; grow(); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); return; }
   ask(b.dataset.q);
 });
