@@ -340,6 +340,12 @@ async function ask(text, gesprochen) {
     if (vorlesen) { if (gesprochenBis) sprichDazu(antwort.slice(gesprochenBis)); else speak(antwort); }
     addLinks(data.links);
     addBilder(data.bilder);
+    if (data.code && data.code.text) {
+      const box = el("div", "code"), pre = el("pre", "", data.code.text);
+      const kopie = el("button", "lnk", "Code kopieren"); kopie.type = "button";
+      kopie.onclick = () => navigator.clipboard.writeText(data.code.text).then(() => { kopie.textContent = "Kopiert ✓"; }).catch(() => {});
+      box.append(el("small", "", data.code.sprache === "lua" ? "Luau (Roblox Studio)" : data.code.sprache || "Code"), pre, kopie); log.append(box); scroll();
+    }
     if (SPIELNAMEN[data.spiel]) {
       const sb = el("button", "lnk", SPIELNAMEN[data.spiel] + " öffnen");
       sb.onclick = () => spielbrett(data.spiel); const d = el("div", "links"); d.append(sb); log.append(d); scroll();
